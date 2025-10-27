@@ -1,0 +1,119 @@
+services:
+  mysql:
+    image: mysql:5.7
+    container_name: maquant-mysql
+    hostname: maquant-mysql
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      TZ: UTC  # 🆕 新增：设置容器时区为UTC
+    command: 
+      - --default-time-zone=+00:00  # 🆕 新增：强制MySQL使用UTC时区
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./config/my.cnf:/etc/mysql/conf.d/my.cnf
+    networks:
+      - maquant-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u${MYSQL_USER}", "-p${MYSQL_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.0"
+        reservations:
+          memory: 256M
+          cpus: "0.5"
+
+  maquant-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: maquant:1.1.1
+    container_name: maquant-dev
+    hostname: maquant-dev
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "5000:5000"
+    volumes:
+      - type: bind
+        source: .
+        target: /maquant
+        consistency: cached
+      - ./data:/maquant/data
+    env_file:
+      - .env
+    environment:
+      - FLASK_ENV=${FLASK_ENV}
+      - FLASK_DEBUG=${FLASK_DEBUG}
+      - PYTHONUNBUFFERED=1
+      - WATCHFILES_FORCE_POLLING=true
+      - DB_HOST=maquant-mysql
+      - DB_PORT=3306
+      - DB_NAME=${DB_NAME}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - SECRET_KEY=${SECRET_KEY}
+      - TZ=UTC  # 🆕 新增：设置应用容器时区为UTC
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:5000/api/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+    stdin_open: true
+    tty: true
+    networks:
+      - maquant-network
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+
+  phpmyadmin:
+    image: phpmyadmin:5.2.1
+    container_name: maquant-phpmyadmin
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    environment:
+      PMA_HOST: mysql
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      UPLOAD_LIMIT: 128M
+      PMA_ARBITRARY: 1
+      TZ: UTC  # 🆕 新增：设置phpMyAdmin时区为UTC
+    depends_on:
+      - mysql
+    networks:
+      - maquant-network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 128M
+
+volumes:
+  mysql_data:
+    driver: local
+
+networks:
+  maquant-network:
+    driver: bridge
