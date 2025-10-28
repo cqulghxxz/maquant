@@ -349,7 +349,7 @@
             setLoadingState(true);
             
             try {
-                const response = await fetch('/login', {
+                const response = await fetch('/api/login', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -391,7 +391,7 @@
         // 检查是否已经登录
         async function checkAuthStatus() {
             try {
-                const response = await fetch('/check-auth');
+                const response = await fetch('/api/auth/status');
                 const data = await response.json();
                 
                 if (data.authenticated) {
