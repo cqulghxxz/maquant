@@ -58,6 +58,14 @@ def create_app():
     # 动态加载所有业务模块
     load_all_modules(app)
     
+    # 启动投资组合监控器
+    try:
+        from app.portfolio.monitor import start_portfolio_monitoring
+        start_portfolio_monitoring()
+        logger.info("🎯 投资组合监控器启动成功")
+    except Exception as e:
+        logger.warning(f"⚠️ 投资组合监控器启动失败: {e}")
+    
     return app
 
 def load_all_modules(app):
