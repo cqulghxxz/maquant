@@ -36,6 +36,7 @@ def init_main_routes(app):
             return f"模板渲染错误: {e}", 500
 
     @app.route('/health')
+    @app.route('/api/health')
     def health_check():
         """健康检查 - 公开访问"""
         try:

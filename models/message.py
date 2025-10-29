@@ -1,5 +1,5 @@
 # app/models/message.py
-# from app import db  # TODO: 需要修复
+from app import db  # TODO: 需要修复
 from datetime import datetime
 
 class MessageRecord(db.Model):

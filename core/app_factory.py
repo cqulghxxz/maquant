@@ -1,6 +1,7 @@
 import os
 from flask import Flask
 import logging
+from app.extensions import db
 
 logger = logging.getLogger(__name__)
 
@@ -15,6 +16,24 @@ def create_app():
                 template_folder=os.path.join(base_dir, 'templates'))  # 🎯 关键修复
     
     app.secret_key = os.getenv('SECRET_KEY', 'maquant-secret-key-2024')
+    
+    # 数据库配置
+    app.config['SQLALCHEMY_DATABASE_URI'] = (
+        f"mysql+mysqlconnector://"
+        f"{os.getenv('DB_USER', 'maquant')}:"
+        f"{os.getenv('DB_PASSWORD', 'maquant@lgh740729')}@"
+        f"{os.getenv('DB_HOST', 'maquant-mysql')}:"
+        f"{os.getenv('DB_PORT', '3306')}/"
+        f"{os.getenv('DB_NAME', 'maquant')}"
+    )
+    app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+    app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
+        'pool_recycle': 300,
+        'pool_pre_ping': True
+    }
+    
+    # 初始化数据库
+    db.init_app(app)
     
     # CORS支持
     @app.after_request
@@ -34,13 +53,7 @@ def create_app():
             return render_template('index.html',
                                  username=session.get('username'),
                                  role=session.get('role'))
-        return redirect("/login")
-
-    @app.route('/health')
-    @app.route('/api/health')
-    def health_check():
-        from flask import jsonify
-        return jsonify({'status': 'healthy', 'database': 'connected'})
+        return redirect("/login")    
 
     # 动态加载所有业务模块
     load_all_modules(app)
@@ -57,12 +70,17 @@ def load_all_modules(app):
         ('investment', 'init_investment_routes'),
         ('messaging', 'messages_bp', 'blueprint'),
         ('trading', 'trading_bp', 'blueprint'),
+        ('routes', 'init_main_routes'),
     ]
     
     for module_info in modules:
         try:
             module_name = module_info[0]
-            module_obj = __import__(f'app.{module_name}.routes', fromlist=[module_info[1]])
+            # 特殊处理 routes 模块，因为它没有子路由文件
+            if module_name == 'routes':
+                module_obj = __import__(f'app.{module_name}', fromlist=[module_info[1]])
+            else:
+                module_obj = __import__(f'app.{module_name}.routes', fromlist=[module_info[1]])
             
             if len(module_info) == 3 and module_info[2] == 'blueprint':
                 # 注册蓝图
