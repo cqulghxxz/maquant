@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 def init_portfolio_routes(app):
     """初始化投资组合路由"""
     
-    @app.route('/api/portfolio/<int:portfolio_id>')
+    @app.route('/api/portfolios/<int:portfolio_id>', methods=['GET'])
     @login_required
     def get_portfolio(portfolio_id):
         """获取投资组合数据"""
@@ -51,7 +51,7 @@ def init_portfolio_routes(app):
             logger.error(f"获取投资组合数据失败: {e}")
             return jsonify({'error': str(e)}), 500
 
-    @app.route('/api/calculate-weights', methods=['POST'])
+    @app.route('/api/portfolios/calculate-weights', methods=['POST'])
     @login_required
     def calculate_weights():
         """计算权重"""
@@ -77,7 +77,7 @@ def init_portfolio_routes(app):
             logger.error(f"权重计算失败: {e}")
             return jsonify({'error': str(e)}), 500
 
-    @app.route('/api/etfs')
+    @app.route('/api/portfolios/etfs', methods=['GET'])
     @login_required
     def get_etfs():
         """获取ETF列表"""
@@ -99,7 +99,7 @@ def init_portfolio_routes(app):
             logger.error(f"获取ETF列表失败: {e}")
             return jsonify({'error': str(e)}), 500
 
-    @app.route('/api/prices/update-realtime', methods=['POST'])
+    @app.route('/api/portfolios/prices/update-realtime', methods=['POST'])
     @login_required
     def api_update_realtime_prices():
         """手动触发实时价格更新"""
@@ -110,7 +110,7 @@ def init_portfolio_routes(app):
             'timestamp': datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S')
         })
 
-    @app.route('/api/portfolio/<int:portfolio_id>/refresh-metrics', methods=['POST'])
+    @app.route('/api/portfolios/<int:portfolio_id>/refresh-metrics', methods=['POST'])
     @login_required
     def api_refresh_portfolio_metrics(portfolio_id):
         """手动刷新组合指标"""

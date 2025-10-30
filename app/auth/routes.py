@@ -16,18 +16,18 @@ def init_auth_routes(app):
             return handle_login(request)
         return render_template('login.html')
 
-    @app.route('/api/login', methods=['POST'])
+    @app.route('/api/auth/login', methods=['POST'])
     def api_login():
         """API登录端点"""
         return handle_login(request, is_api=True)
 
-    @app.route('/logout')
+    @app.route('/api/auth/logout', methods=['POST'])
     def logout():
         """退出登录"""
         session.clear()
         return jsonify({'success': True, 'message': '已退出登录'})
 
-    @app.route('/api/auth/status')
+    @app.route('/api/auth/status', methods=['GET'])
     def check_auth():
         """检查认证状态"""
         if 'user_id' in session:
@@ -35,6 +35,7 @@ def init_auth_routes(app):
                 'authenticated': True,
                 'user': {
                     'username': session.get('username'),
+                    'display_name': session.get('display_name', session.get('username')),  # 确保有显示名称
                     'role': session.get('role')
                 }
             })
@@ -85,6 +86,7 @@ def handle_login_success(user, cursor, conn, is_api):
     """处理登录成功"""
     session['user_id'] = user['id']
     session['username'] = user['username']
+    session['display_name'] = user.get('display_name', user['username'])  # 新增这行
     session['role'] = user['role']
     session['last_login'] = user['last_login'].isoformat() if user['last_login'] else None
     

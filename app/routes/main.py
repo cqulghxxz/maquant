@@ -15,22 +15,13 @@ def init_main_routes(app):
         if 'user_id' not in session:
             return redirect('/login')
         
-        logger.info(f"用户 {session.get('username')} 访问主页")
+        logger.info(f"用户 {session.get('username')} 访问主页")       
         
-        # 角色名称映射
-        role_mapping = {
-            'admin': '管理员',
-            'viewer': '查看者', 
-            'user': '普通用户'
-        }
-        
-        user_role = session.get('role', 'user')
-        role_display = role_mapping.get(user_role, user_role)
         
         try:
             return render_template('index.html', 
-                                 username=session.get('username'),
-                                 role=role_display)
+                     username=f"{session.get('username')} {session.get('display_name', session.get('username'))}",
+                     role=session.get('role'))
         except Exception as e:
             logger.error(f"渲染模板失败: {e}")
             return f"模板渲染错误: {e}", 500
@@ -77,6 +68,7 @@ def init_main_routes(app):
                 'timestamp': datetime.now(timezone.utc).isoformat(),
                 'user': {
                     'username': session.get('username'),
+                    "display_name": session.get('display_name', session.get('username')),  # 添加这行
                     'role': session.get('role')
                 }
             })

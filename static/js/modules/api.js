@@ -8,7 +8,7 @@ export const api = {
         try {
             utils.showNotification('正在加载投资组合数据...', 'info');
             
-            const response = await fetch(`${CONFIG.API_BASE}/portfolio/1`);
+            const response = await fetch(`${CONFIG.API_BASE}/portfolios/1`);
             if (!response.ok) throw new Error('获取投资组合数据失败');
             
             const data = await response.json();
@@ -30,7 +30,7 @@ export const api = {
         try {
             utils.showNotification('正在更新实时价格...', 'info');
             
-            const response = await fetch(`${CONFIG.API_BASE}/prices/update-realtime`, {
+            const response = await fetch(`${CONFIG.API_BASE}/portfolios/prices/update-realtime`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' }
             });
@@ -56,7 +56,7 @@ export const api = {
         try {
             utils.showNotification('正在计算权重...', 'info');
             
-            const response = await fetch(`${CONFIG.API_BASE}/calculate-weights`, {
+            const response = await fetch(`${CONFIG.API_BASE}/portfolios/calculate-weights`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({})

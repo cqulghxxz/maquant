@@ -186,9 +186,44 @@ class MAQuantApp {
         }, timeUntilUpdate);
     }
 
+
+    // 初始化用户信息
+    async initUserInfo() {
+        try {
+            const response = await fetch('/api/system/status');
+            if (response.ok) {
+                const systemStatus = await response.json();
+                if (systemStatus && systemStatus.user) {
+                    this.updateUserDisplay(systemStatus.user);
+                }
+            }
+        } catch (error) {
+            console.error('初始化用户信息失败:', error);
+        }
+    }
+
+    // 更新用户信息显示
+    updateUserDisplay(userData) {
+        const userNameEl = document.querySelector('.user-info .username');
+        const userRoleEl = document.querySelector('.user-info .user-role');
+        
+        if (userNameEl) {
+            userNameEl.textContent = `👤 ${userData.username}`;
+        }
+        
+        if (userRoleEl) {
+            // 在数据库修改前，显示：Administrator · admin
+            userRoleEl.textContent = `${userData.display_name}`;
+        }
+        
+        console.log('✅ 用户信息已更新:', userData);
+    }
+
     // 初始化应用
     initializeApp() {
         console.log('🚀 MAQuant 应用初始化...');
+        // 新增：初始化用户信息
+        this.initUserInfo();
         api.loadPortfolioData();
         api.checkSystemHealth();
         api.checkSystemStatus();
@@ -225,7 +260,7 @@ async function logout() {
             window.showNotification('正在退出登录...', 'info');
         }
 
-        const response = await fetch('/logout');
+        const response = await fetch('/api/auth/logout', { method: 'POST' });
         const data = await response.json();
         
         if (data.success) {
