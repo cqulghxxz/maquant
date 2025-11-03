@@ -86,7 +86,13 @@ def handle_login_success(user, cursor, conn, is_api):
     """处理登录成功"""
     session['user_id'] = user['id']
     session['username'] = user['username']
-    session['display_name'] = user.get('display_name', user['username'])  # 新增这行
+    display_name_map = {
+        'admin': '管理员',
+        'user': '用户',
+        'viewer': '观察用户',
+        'testuser': '测试用户'
+        }
+    session['display_name'] = display_name_map.get(user['username'], user['username'])    
     session['role'] = user['role']
     session['last_login'] = user['last_login'].isoformat() if user['last_login'] else None
     
