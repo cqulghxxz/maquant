@@ -74,7 +74,7 @@ def load_all_modules(app):
         ('auth', 'init_auth_routes'),
         ('portfolio', 'init_portfolio_routes'), 
         ('rebalancing', 'init_rebalancing_routes'),
-        ('routes', 'signal_bp', 'blueprint'),  # 新增信号路由
+        ('signal_engine', 'signal_bp', 'blueprint'),  # 新增信号路由
         ('risk', 'init_risk_routes'),
         ('investment', 'init_investment_routes'),
         ('messaging', 'messages_bp', 'blueprint'),
@@ -86,9 +86,9 @@ def load_all_modules(app):
         try:
             module_name = module_info[0]
             
-            if module_name == 'routes' and len(module_info) == 3 and module_info[2] == 'blueprint':
+            if module_name == 'signal_engine' and len(module_info) == 3 and module_info[2] == 'blueprint':
                 # 注册信号路由蓝图
-                from app.routes.signal_routes import signal_bp
+                from app.signal_engine.routes import signal_bp
                 app.register_blueprint(signal_bp, url_prefix='/api/signals')
                 logger.info("✅ 信号路由加载成功")
             else:

@@ -2,7 +2,7 @@
 from flask import jsonify, request, Blueprint
 import logging
 from app.auth.manager import login_required
-from app.signal_engine.core import SignalDecisionEngine
+from .core import SignalDecisionEngine
 from services.database import get_db_connection
 
 logger = logging.getLogger(__name__)
