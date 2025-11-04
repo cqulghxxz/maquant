@@ -5,8 +5,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import unittest
 from decimal import Decimal
-from ..calculator import RebalancingCalculator
-from ...signal_engine.core import SignalDecisionEngine, SignalLevel, TriggerSource
+from app.rebalancing.calculator import RebalancingCalculator
+from app.signal_engine.core import SignalDecisionEngine, SignalLevel, TriggerSource
 
 class TestRebalancingIntegration(unittest.TestCase):
     
