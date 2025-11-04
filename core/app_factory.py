@@ -74,6 +74,7 @@ def load_all_modules(app):
         ('auth', 'init_auth_routes'),
         ('portfolio', 'init_portfolio_routes'), 
         ('rebalancing', 'init_rebalancing_routes'),
+        ('routes', 'signal_bp', 'blueprint'),  # 新增信号路由
         ('risk', 'init_risk_routes'),
         ('investment', 'init_investment_routes'),
         ('messaging', 'messages_bp', 'blueprint'),
@@ -84,21 +85,27 @@ def load_all_modules(app):
     for module_info in modules:
         try:
             module_name = module_info[0]
-            # 特殊处理 routes 模块，因为它没有子路由文件
-            if module_name == 'routes':
-                module_obj = __import__(f'app.{module_name}', fromlist=[module_info[1]])
-            else:
-                module_obj = __import__(f'app.{module_name}.routes', fromlist=[module_info[1]])
             
-            if len(module_info) == 3 and module_info[2] == 'blueprint':
-                # 注册蓝图
-                bp = getattr(module_obj, module_info[1])
-                app.register_blueprint(bp, url_prefix="/api")
+            if module_name == 'routes' and len(module_info) == 3 and module_info[2] == 'blueprint':
+                # 注册信号路由蓝图
+                from app.routes.signal_routes import signal_bp
+                app.register_blueprint(signal_bp, url_prefix='/api/signals')
+                logger.info("✅ 信号路由加载成功")
             else:
-                # 初始化路由
-                init_func = getattr(module_obj, module_info[1])
-                init_func(app)
+                # 原有逻辑保持不变
+                if module_name == 'routes':
+                    module_obj = __import__(f'app.{module_name}', fromlist=[module_info[1]])
+                else:
+                    module_obj = __import__(f'app.{module_name}.routes', fromlist=[module_info[1]])
                 
-            logger.info(f"✅ {module_name} 加载成功")
+                if len(module_info) == 3 and module_info[2] == 'blueprint':
+                    bp = getattr(module_obj, module_info[1])
+                    app.register_blueprint(bp, url_prefix="/api")
+                else:
+                    init_func = getattr(module_obj, module_info[1])
+                    init_func(app)
+                    
+                logger.info(f"✅ {module_name} 加载成功")
+                
         except Exception as e:
             logger.warning(f"⚠️ {module_name} 加载失败: {e}")
