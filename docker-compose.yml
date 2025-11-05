@@ -51,8 +51,7 @@ services:
       - type: bind
         source: .
         target: /maquant
-        consistency: cached
-      - ./data:/maquant/data
+        consistency: cached      
     env_file:
       - .env
     environment:

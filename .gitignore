@@ -36,3 +36,8 @@ sql/backup/  # 备份数据不上传
 
 # Data
 data/
+
+# 配置目录 - 保留结构但忽略内容
+config/*
+!config/README.md
+!config/.gitignore
