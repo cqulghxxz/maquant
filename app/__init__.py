@@ -1,3 +1,3 @@
-from app.extensions import db
+from services.database import db
 
 __all__ = ['db']

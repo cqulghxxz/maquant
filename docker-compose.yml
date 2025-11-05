@@ -17,9 +17,7 @@ services:
     ports:
       - "3307:3306"
     volumes:
-      - mysql_data:/var/lib/mysql
-      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
-      - ./config/my.cnf:/etc/mysql/conf.d/my.cnf
+      - mysql_data:/var/lib/mysql      
     networks:
       - maquant-network
     healthcheck:

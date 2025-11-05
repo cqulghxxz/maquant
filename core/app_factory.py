@@ -1,7 +1,7 @@
 import os
 from flask import Flask
 import logging
-from app.extensions import db
+from services.database import db, configure_app
 
 logger = logging.getLogger(__name__)
 
@@ -17,23 +17,8 @@ def create_app():
     
     app.secret_key = os.getenv('SECRET_KEY', 'maquant-secret-key-2024')
     
-    # 数据库配置
-    app.config['SQLALCHEMY_DATABASE_URI'] = (
-        f"mysql+mysqlconnector://"
-        f"{os.getenv('DB_USER', 'maquant')}:"
-        f"{os.getenv('DB_PASSWORD', 'maquant@lgh740729')}@"
-        f"{os.getenv('DB_HOST', 'maquant-mysql')}:"
-        f"{os.getenv('DB_PORT', '3306')}/"
-        f"{os.getenv('DB_NAME', 'maquant')}"
-    )
-    app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-    app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
-        'pool_recycle': 300,
-        'pool_pre_ping': True
-    }
-    
-    # 初始化数据库
-    db.init_app(app)
+    # 使用统一的数据库配置
+    configure_app(app)
     
     # CORS支持
     @app.after_request
