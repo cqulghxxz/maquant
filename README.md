@@ -370,7 +370,9 @@ MAQuant/
 ├── 📁 config/                      # 配置文件
 │   ├── my.cnf                     # MySQL配置
 │   └── nginx.conf                 # Nginx配置
-├── 📁 sql/                         # 数据库脚本
+├── 📁 scripts/                      # 脚本和工具
+│   ├── 📁 database/                 # 数据库脚本
+│   └── manage.sh                    # 项目管理脚本
 │   └── init.sql                   # 初始化SQL
 ├── 📁 logs/                        # 日志目录
 ├── docker-compose.yml             # 服务编排
@@ -402,7 +404,7 @@ python app.py
 flask db upgrade
 
 # 导入初始数据
-mysql -u root -p maquant < sql/init.sql
+mysql -u root -p maquant < scripts/database/init/init.sql
 ```
 
 ### 代码规范
