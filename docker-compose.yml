@@ -87,7 +87,7 @@ services:
           memory: 256M
           cpus: "0.5"
 
-  # Vue前端服务（生产环境）
+  # Vue前端服务
   frontend:
     build:
       context: ./frontend
@@ -102,6 +102,12 @@ services:
     networks:
       - maquant-network
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:80/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
     deploy:
       resources:
         limits:

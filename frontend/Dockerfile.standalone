@@ -1,0 +1,22 @@
+# 前端Dockerfile - 独立运行版本
+# 可以单独运行，不依赖后端服务
+FROM nginx:1.28.0-alpine
+
+# 设置时区
+RUN apk add --no-cache tzdata
+ENV TZ=Asia/Shanghai
+
+# 创建静态文件目录
+RUN mkdir -p /usr/share/nginx/html
+
+# 复制静态文件
+COPY index.html /usr/share/nginx/html/
+
+# 复制独立运行的nginx配置
+COPY nginx-standalone.conf /etc/nginx/nginx.conf
+
+# 暴露端口
+EXPOSE 80
+
+# 启动nginx
+CMD ["nginx", "-g", "daemon off;"]
