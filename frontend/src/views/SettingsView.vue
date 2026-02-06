@@ -72,42 +72,51 @@
         <el-table-column prop="name" label="资产名称" />
         <el-table-column label="目标权重" width="150">
           <template #default="{ row, $index }">
-            <el-input-number
-              v-model="row.targetWeight"
-              :min="0.01"
-              :max="0.5"
-              :step="0.01"
-              :precision="3"
-              controls-position="right"
-              @change="updateWeight($index)"
-            />
-            <span style="margin-left: 5px;">%</span>
+            <div style="display: flex; align-items: center;">
+              <el-input-number
+                v-model="row.targetWeight"
+                :min="0.01"
+                :max="0.5"
+                :step="0.01"
+                :precision="3"
+                controls-position="right"
+                @change="updateWeight($index)"
+                style="flex: 1;"
+              />
+              <span style="margin-left: 8px; min-width: 20px;">%</span>
+            </div>
           </template>
         </el-table-column>
         <el-table-column label="最小权重" width="150">
           <template #default="{ row, $index }">
-            <el-input-number
-              v-model="row.minWeight"
-              :min="0.01"
-              :max="row.targetWeight"
-              :step="0.01"
-              :precision="3"
-              controls-position="right"
-            />
-            <span style="margin-left: 5px;">%</span>
+            <div style="display: flex; align-items: center;">
+              <el-input-number
+                v-model="row.minWeight"
+                :min="0.01"
+                :max="row.targetWeight"
+                :step="0.01"
+                :precision="3"
+                controls-position="right"
+                style="flex: 1;"
+              />
+              <span style="margin-left: 8px; min-width: 20px;">%</span>
+            </div>
           </template>
         </el-table-column>
         <el-table-column label="最大权重" width="150">
           <template #default="{ row, $index }">
-            <el-input-number
-              v-model="row.maxWeight"
-              :min="row.targetWeight"
-              :max="0.5"
-              :step="0.01"
-              :precision="3"
-              controls-position="right"
-            />
-            <span style="margin-left: 5px;">%</span>
+            <div style="display: flex; align-items: center;">
+              <el-input-number
+                v-model="row.maxWeight"
+                :min="row.targetWeight"
+                :max="0.5"
+                :step="0.01"
+                :precision="3"
+                controls-position="right"
+                style="flex: 1;"
+              />
+              <span style="margin-left: 8px; min-width: 20px;">%</span>
+            </div>
           </template>
         </el-table-column>
         <el-table-column prop="description" label="说明" />
