@@ -1,0 +1,19 @@
+version: '3.8'
+
+services:
+  frontend:    
+    image: maquant-frontend:1.0.0
+    container_name: maquant-frontend
+    ports:
+      - "5173:5173"
+      - "3000:3000"
+    volumes:
+      - .:/app
+      - /app/node_modules
+    environment:
+      - NODE_ENV=development
+      - CHOKIDAR_USEPOLLING=true
+      - WATCHPACK_POLLING=true
+    stdin_open: true
+    tty: true
+    restart: unless-stopped

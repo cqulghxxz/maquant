@@ -110,7 +110,27 @@
 import { ref, computed, onMounted } from 'vue'
 import { ShoppingCart, TrendCharts, Money, PieChart } from '@element-plus/icons-vue'
 import type { TradeRecord } from '../types'
+import { use } from 'echarts/core'
+import { CanvasRenderer } from 'echarts/renderers'
+import { LineChart, BarChart } from 'echarts/charts'
+import {
+  TitleComponent,
+  TooltipComponent,
+  LegendComponent,
+  GridComponent
+} from 'echarts/components'
 import VChart from 'vue-echarts'
+
+// 注册必要的ECharts组件
+use([
+  CanvasRenderer,
+  LineChart,
+  BarChart,
+  TitleComponent,
+  TooltipComponent,
+  LegendComponent,
+  GridComponent
+])
 
 // 分页参数
 const currentPage = ref(1)

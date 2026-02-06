@@ -110,7 +110,27 @@
 import { computed, onMounted } from 'vue'
 import { usePortfolioStore } from '../stores/portfolio'
 import { Money, Wallet, TrendCharts, Clock } from '@element-plus/icons-vue'
+import { use } from 'echarts/core'
+import { CanvasRenderer } from 'echarts/renderers'
+import { PieChart, BarChart } from 'echarts/charts'
+import {
+  TitleComponent,
+  TooltipComponent,
+  LegendComponent,
+  GridComponent
+} from 'echarts/components'
 import VChart from 'vue-echarts'
+
+// 注册必要的ECharts组件
+use([
+  CanvasRenderer,
+  PieChart,
+  BarChart,
+  TitleComponent,
+  TooltipComponent,
+  LegendComponent,
+  GridComponent
+])
 
 const portfolioStore = usePortfolioStore()
 

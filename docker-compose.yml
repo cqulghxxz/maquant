@@ -92,7 +92,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    image: maquant-frontend:${DOCKER_TAG:-latest}
+    image: maquant-frontend:1.0.0
     container_name: maquant-frontend
     hostname: maquant-frontend
     depends_on:
@@ -116,6 +116,28 @@ services:
         reservations:
           memory: 128M
           cpus: "0.25"
+
+  # 前端开发服务（支持热重载）
+  frontend-dev:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    image: maquant-frontend-dev:latest
+    container_name: maquant-frontend-dev
+    hostname: maquant-frontend-dev
+    ports:
+      - "${FRONTEND_DEV_PORT:-3000}:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      - NODE_ENV=development
+      - VITE_API_URL=http://localhost:5000
+    networks:
+      - maquant-network
+    restart: unless-stopped
+    profiles:
+      - development
 
   # phpMyAdmin数据库管理工具（开发环境）
   phpmyadmin:

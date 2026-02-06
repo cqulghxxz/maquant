@@ -1,23 +1,29 @@
-# 前端Dockerfile - Vue 3 + TypeScript
-# 简化版本：使用预构建的静态文件
-FROM nginx:1.28.0-alpine
+# 前端开发环境Dockerfile - Vue 3 + TypeScript（带热加载）
+FROM node:18-alpine
 
 # 设置时区
 RUN apk add --no-cache tzdata
 ENV TZ=Asia/Shanghai
 
-# 创建静态文件目录
-RUN mkdir -p /usr/share/nginx/html
+# 设置工作目录
+WORKDIR /app
 
-# 复制预构建的静态文件（如果存在）
-# 如果没有dist目录，将创建一个简单的占位页面
-COPY index.html /usr/share/nginx/html/
+# 复制package文件（利用Docker缓存层）
+COPY package*.json ./
 
-# 复制nginx配置
-COPY nginx.conf /etc/nginx/nginx.conf
+# 安装依赖（生产+开发）
+RUN npm install
 
-# 暴露端口
-EXPOSE 80
+# 复制源代码
+COPY . .
 
-# 启动nginx
-CMD ["nginx", "-g", "daemon off;"]
+# 暴露Vue开发服务器端口
+EXPOSE 5173
+
+# 设置环境变量（解决Docker热重载问题）
+ENV CHOKIDAR_USEPOLLING=true
+ENV WATCHPACK_POLLING=true
+ENV HMR=true
+
+# 启动开发服务器
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]

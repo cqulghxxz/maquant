@@ -11,6 +11,7 @@ export default defineConfig({
   },
   server: {
     port: 3000,
+    allowedHosts: ['www.cquxxz.top'],  // 添加这一行
     proxy: {
       '/api': {
         target: 'http://localhost:5000',
