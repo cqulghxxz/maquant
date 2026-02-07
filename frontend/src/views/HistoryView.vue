@@ -112,7 +112,7 @@ import { ShoppingCart, TrendCharts, Money, PieChart } from '@element-plus/icons-
 import type { TradeRecord } from '../types'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
-import { LineChart, BarChart } from 'echarts/charts'
+import { LineChart, BarChart, PieChart as EChartsPieChart } from 'echarts/charts'
 import {
   TitleComponent,
   TooltipComponent,
@@ -126,6 +126,7 @@ use([
   CanvasRenderer,
   LineChart,
   BarChart,
+  EChartsPieChart,
   TitleComponent,
   TooltipComponent,
   LegendComponent,

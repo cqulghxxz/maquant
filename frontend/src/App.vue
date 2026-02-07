@@ -32,6 +32,30 @@
             <el-icon><Histogram /></el-icon>
             <span>交易历史</span>
           </el-menu-item>
+          <el-menu-item index="risk">
+            <el-icon><Warning /></el-icon>
+            <span>风险监控</span>
+          </el-menu-item>
+          <el-menu-item index="wechat-push">
+            <el-icon><ChatDotRound /></el-icon>
+            <span>微信推送</span>
+          </el-menu-item>
+          <el-menu-item index="operation">
+            <el-icon><Operation /></el-icon>
+            <span>操作执行</span>
+          </el-menu-item>
+          <el-menu-item index="sub-strategy">
+            <el-icon><Grid /></el-icon>
+            <span>附属策略</span>
+          </el-menu-item>
+          <el-menu-item index="evaluation">
+            <el-icon><TrendCharts /></el-icon>
+            <span>定期评估</span>
+          </el-menu-item>
+          <el-menu-item index="inheritance">
+            <el-icon><User /></el-icon>
+            <span>资产传承</span>
+          </el-menu-item>
           <el-menu-item index="settings">
             <el-icon><Setting /></el-icon>
             <span>系统设置</span>
@@ -63,7 +87,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { House, PieChart, Refresh, Grid, Histogram, Setting } from '@element-plus/icons-vue'
+import { House, PieChart, Refresh, Grid, Histogram, Setting, Warning } from '@element-plus/icons-vue'
 import { usePortfolioStore } from './stores/portfolio'
 
 const route = useRoute()
@@ -79,6 +103,7 @@ const pageTitle = computed(() => {
     rebalance: '再平衡管理',
     grid: '网格策略',
     history: '交易历史',
+    risk: '风险监控',
     settings: '系统设置'
   }
   return titles[route.name as string] || 'MAQuant'

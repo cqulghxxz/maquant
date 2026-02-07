@@ -32,6 +32,36 @@ const router = createRouter({
       path: '/settings',
       name: 'settings',
       component: () => import('@/views/SettingsView.vue')
+    },
+    {
+      path: '/risk',
+      name: 'risk',
+      component: () => import('@/views/RiskView.vue')
+    },
+    {
+      path: '/wechat-push',
+      name: 'wechat-push',
+      component: () => import('@/views/WechatPushView.vue')
+    },
+    {
+      path: '/operation',
+      name: 'operation',
+      component: () => import('@/views/OperationView.vue')
+    },
+    {
+      path: '/sub-strategy',
+      name: 'sub-strategy',
+      component: () => import('@/views/SubStrategyView.vue')
+    },
+    {
+      path: '/evaluation',
+      name: 'evaluation',
+      component: () => import('@/views/EvaluationView.vue')
+    },
+    {
+      path: '/inheritance',
+      name: 'inheritance',
+      component: () => import('@/views/InheritanceView.vue')
     }
   ]
 })
