@@ -15,13 +15,13 @@
           text-color="white"
           active-text-color="white"
         >
-          <!-- 组合概览（独立菜单项） -->
+          <!-- 1. 组合概览（起点） -->
           <el-menu-item index="dashboard">
             <el-icon><House /></el-icon>
             <span>组合概览</span>
           </el-menu-item>
           
-          <!-- 投资配置 -->
+          <!-- 2. 投资配置（基础设定） -->
           <el-sub-menu index="investment-config">
             <template #title>
               <el-icon><PieChart /></el-icon>
@@ -32,19 +32,18 @@
             <el-menu-item index="evaluation">核心投资原则</el-menu-item>
           </el-sub-menu>
           
-          <!-- 投资执行 -->
-          <el-sub-menu index="investment-execution">
+          <!-- 3. 投资策略（执行机制） -->
+          <el-sub-menu index="investment-strategy">
             <template #title>
-              <el-icon><Operation /></el-icon>
-              <span>投资执行</span>
+              <el-icon><Refresh /></el-icon>
+              <span>投资策略</span>
             </template>
-            <el-menu-item index="operation">操作执行</el-menu-item>
-            <el-menu-item index="rebalance">再平衡操作</el-menu-item>
+            <el-menu-item index="rebalance">再平衡策略</el-menu-item>
             <el-menu-item index="grid">网格策略</el-menu-item>
-            <el-menu-item index="dividend">股息处理</el-menu-item>
+            <el-menu-item index="dividend">股息策略</el-menu-item>
           </el-sub-menu>
           
-          <!-- 风险管理 -->
+          <!-- 4. 风险管理（安全保障） -->
           <el-sub-menu index="risk-management">
             <template #title>
               <el-icon><Warning /></el-icon>
@@ -55,7 +54,24 @@
             <el-menu-item index="signal-priority">信号等级</el-menu-item>
           </el-sub-menu>
           
-          <!-- 系统管理 -->
+          <!-- 5. 信号管理（执行触发） -->
+          <el-sub-menu index="signal-management">
+            <template #title>
+              <el-icon><Bell /></el-icon>
+              <span>信号管理</span>
+            </template>
+            <el-menu-item index="operation">交易信号</el-menu-item>
+            <el-menu-item index="warning-signal">警告信号</el-menu-item>
+            <el-menu-item index="alert-signal">报警信号</el-menu-item>
+          </el-sub-menu>
+          
+          <!-- 6. 交易历史（结果记录） -->
+          <el-menu-item index="history">
+            <el-icon><Histogram /></el-icon>
+            <span>交易历史</span>
+          </el-menu-item>
+          
+          <!-- 7. 系统管理（后台支持） -->
           <el-sub-menu index="system-management">
             <template #title>
               <el-icon><Setting /></el-icon>
@@ -65,12 +81,6 @@
             <el-menu-item index="inheritance">资产传承</el-menu-item>
             <el-menu-item index="sub-strategy">附属策略</el-menu-item>
           </el-sub-menu>
-          
-          <!-- 交易历史（独立菜单项） -->
-          <el-menu-item index="history">
-            <el-icon><Histogram /></el-icon>
-            <span>交易历史</span>
-          </el-menu-item>
         </el-menu>
       </el-aside>
 
@@ -113,10 +123,12 @@ const pageTitle = computed(() => {
     portfolio: '战略资产配置',
     settings: '组合基本参数',
     evaluation: '核心投资原则',
-    operation: '操作执行',
-    rebalance: '再平衡操作',
+    operation: '交易信号',
+    'warning-signal': '警告信号',
+    'alert-signal': '报警信号',
+    rebalance: '再平衡策略',
     grid: '网格策略',
-    dividend: '股息处理',
+    dividend: '股息策略',
     risk: '风险监控',
     'emergency-fund': '应急资金',
     'signal-priority': '信号等级',
