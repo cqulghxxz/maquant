@@ -51,7 +51,6 @@
             </template>
             <el-menu-item index="risk">风险监控</el-menu-item>
             <el-menu-item index="emergency-fund">应急资金</el-menu-item>
-            <el-menu-item index="signal-priority">信号等级</el-menu-item>
           </el-sub-menu>
           
           <!-- 5. 信号管理（执行触发） -->
@@ -63,6 +62,7 @@
             <el-menu-item index="operation">交易信号</el-menu-item>
             <el-menu-item index="warning-signal">警告信号</el-menu-item>
             <el-menu-item index="alert-signal">报警信号</el-menu-item>
+            <el-menu-item index="signal-priority">信号等级</el-menu-item>
           </el-sub-menu>
           
           <!-- 6. 交易历史（结果记录） -->

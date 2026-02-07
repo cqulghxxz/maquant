@@ -70,6 +70,44 @@
         </template>
       </el-result>
 
+      <!-- 信号等级与冲突处理 -->
+      <el-card header="信号等级与冲突处理" class="signal-management" style="margin-top: 20px;">
+        <el-tabs v-model="activeSignalTab">
+          <el-tab-pane label="信号等级管理" name="levels">
+            <div class="signal-content">
+              <el-descriptions title="信号等级定义" :column="2" border>
+                <el-descriptions-item label="L1级信号">观察信号 - 权重在容忍区间内，无需操作</el-descriptions-item>
+                <el-descriptions-item label="L2级信号">再平衡信号 - 触发阈值再平衡或季度/年度再平衡</el-descriptions-item>
+                <el-descriptions-item label="L3级信号">风控信号 - 触发回撤预警或安全阀条件</el-descriptions-item>
+                <el-descriptions-item label="L4级信号">紧急信号 - 需要立即处理的重大风险</el-descriptions-item>
+              </el-descriptions>
+              <div style="margin-top: 20px;">
+                <h4>优先级规则</h4>
+                <p>L4 > L3 > L2 > L1，高级别信号优先执行，低级别信号暂停或取消。</p>
+              </div>
+            </div>
+          </el-tab-pane>
+          
+          <el-tab-pane label="冲突处理机制" name="conflicts">
+            <div class="conflict-content">
+              <h4>主系统信号与附属策略冲突处理</h4>
+              <el-descriptions :column="1" border>
+                <el-descriptions-item label="L2或更高级别信号">
+                  所有附属策略必须立即终止并将资产合并回主组合
+                </el-descriptions-item>
+                <el-descriptions-item label="L1级信号">
+                  附属策略可以继续运行，但需监控主系统信号变化
+                </el-descriptions-item>
+              </el-descriptions>
+              <div style="margin-top: 20px;">
+                <h4>多信号同时触发处理</h4>
+                <p>当多个不同级别的信号同时触发时，执行最高级别信号，其他信号记录但不执行。</p>
+              </div>
+            </div>
+          </el-tab-pane>
+        </el-tabs>
+      </el-card>
+
       <!-- 执行反馈 -->
       <el-card header="执行反馈记录" class="feedback-record" style="margin-top: 20px;">
         <el-table :data="feedbackRecords" style="width: 100%">
@@ -144,6 +182,9 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+
+// 信号等级与冲突处理相关数据
+const activeSignalTab = ref('levels')
 
 // 当前操作清单
 const currentOperation = ref({

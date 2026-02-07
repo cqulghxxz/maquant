@@ -77,6 +77,16 @@ const router = createRouter({
       path: '/dividend',
       name: 'dividend',
       component: () => import('@/views/DividendView.vue')
+    },
+    {
+      path: '/warning-signal',
+      name: 'warning-signal',
+      component: () => import('@/views/WarningSignalView.vue')
+    },
+    {
+      path: '/alert-signal',
+      name: 'alert-signal',
+      component: () => import('@/views/AlertSignalView.vue')
     }
   ]
 })

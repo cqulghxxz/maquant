@@ -1,5 +1,60 @@
 <template>
   <div class="risk-monitoring">
+    <!-- 风控阀管理 -->
+    <el-card header="风控阀管理" class="safety-valves-card" style="margin-bottom: 20px;">
+      <el-tabs v-model="activeValveTab">
+        <el-tab-pane label="泡沫止盈阀" name="bubble">
+          <div class="valve-content">
+            <el-descriptions title="触发条件" :column="2" border>
+              <el-descriptions-item label="涨幅条件">从最近一个年度再平衡日起算，涨幅>80%</el-descriptions-item>
+              <el-descriptions-item label="估值条件">PE-TTM分位数>历史90%</el-descriptions-item>
+            </el-descriptions>
+            <div style="margin-top: 20px;">
+              <h4>规定动作：阶梯式止盈</h4>
+              <p>将该ETF权重降至目标权重的75%。资金转入组合内权重最低的其他权益类ETF。</p>
+            </div>
+            <div style="margin-top: 20px;">
+              <h4>返场机制</h4>
+              <p>当PE-TTM分位数回落至<70%且收盘价重新站稳200日移动平均线时，启动补仓再平衡。</p>
+            </div>
+          </div>
+        </el-tab-pane>
+        
+        <el-tab-pane label="基本面止损阀" name="fundamental">
+          <div class="valve-content">
+            <el-descriptions title="触发条件" :column="1" border>
+              <el-descriptions-item label="永久性损毁迹象">
+                - 标的资产面临无法交易的周期风险<br>
+                - 指数编制规则发生重大负面变更<br>
+                - ETF基金规模持续萎缩(连续60日低于5000万元)
+              </el-descriptions-item>
+            </el-descriptions>
+            <div style="margin-top: 20px;">
+              <h4>规定动作：无条件置换</h4>
+              <p>清空该ETF持仓。资金按剩余目标权重分配至组合内其他资产。</p>
+            </div>
+          </div>
+        </el-tab-pane>
+        
+        <el-tab-pane label="流动性减仓阀" name="liquidity">
+          <div class="valve-content">
+            <el-descriptions title="触发条件" :column="2" border>
+              <el-descriptions-item label="回撤条件">组合整体回撤>40%</el-descriptions-item>
+              <el-descriptions-item label="市场条件">超过3只权益类ETF成交量持续异常</el-descriptions-item>
+            </el-descriptions>
+            <div style="margin-top: 20px;">
+              <h4>规定动作：战略性减仓</h4>
+              <p>将整体权益仓位从90%降至70%。卖出顺序: 流动性好、跌幅小的标的优先。</p>
+            </div>
+            <div style="margin-top: 20px;">
+              <h4>返场机制：阶梯式复位</h4>
+              <p>一级返场：市场恐慌缓解，权益仓位提升至80%<br>二级返场：趋势初步确认，权益仓位复位至90%</p>
+            </div>
+          </div>
+        </el-tab-pane>
+      </el-tabs>
+    </el-card>
+
     <!-- 风险概览卡片 -->
     <el-row :gutter="20" class="risk-overview">
       <el-col :span="6">
@@ -424,6 +479,9 @@
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Warning, InfoFilled, SuccessFilled, TrendCharts } from '@element-plus/icons-vue'
+
+// 风控阀管理相关数据
+const activeValveTab = ref('bubble')
 
 // 多层次风控法典相关数据
 const portfolioDrawdown = ref(0.12) // 模拟12%回撤
