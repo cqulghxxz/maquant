@@ -11,66 +11,65 @@
           :default-active="activeMenu"
           class="sidebar-menu"
           @select="handleMenuSelect"
+          background-color="transparent"
+          text-color="white"
+          active-text-color="white"
         >
+          <!-- 组合概览（独立菜单项） -->
           <el-menu-item index="dashboard">
             <el-icon><House /></el-icon>
             <span>组合概览</span>
           </el-menu-item>
-          <el-menu-item index="portfolio">
-            <el-icon><PieChart /></el-icon>
-            <span>资产配置</span>
-          </el-menu-item>
-          <el-menu-item index="rebalance">
-            <el-icon><Refresh /></el-icon>
-            <span>再平衡</span>
-          </el-menu-item>
-          <el-menu-item index="grid">
-            <el-icon><Grid /></el-icon>
-            <span>网格策略</span>
-          </el-menu-item>
+          
+          <!-- 投资配置 -->
+          <el-sub-menu index="investment-config">
+            <template #title>
+              <el-icon><PieChart /></el-icon>
+              <span>投资配置</span>
+            </template>
+            <el-menu-item index="portfolio">战略资产配置</el-menu-item>
+            <el-menu-item index="settings">组合基本参数</el-menu-item>
+            <el-menu-item index="evaluation">核心投资原则</el-menu-item>
+          </el-sub-menu>
+          
+          <!-- 投资执行 -->
+          <el-sub-menu index="investment-execution">
+            <template #title>
+              <el-icon><Operation /></el-icon>
+              <span>投资执行</span>
+            </template>
+            <el-menu-item index="operation">操作执行</el-menu-item>
+            <el-menu-item index="rebalance">再平衡操作</el-menu-item>
+            <el-menu-item index="grid">网格策略</el-menu-item>
+            <el-menu-item index="dividend">股息处理</el-menu-item>
+          </el-sub-menu>
+          
+          <!-- 风险管理 -->
+          <el-sub-menu index="risk-management">
+            <template #title>
+              <el-icon><Warning /></el-icon>
+              <span>风险管理</span>
+            </template>
+            <el-menu-item index="risk">风险监控</el-menu-item>
+            <el-menu-item index="emergency-fund">应急资金</el-menu-item>
+            <el-menu-item index="signal-priority">信号等级</el-menu-item>
+          </el-sub-menu>
+          
+          <!-- 系统管理 -->
+          <el-sub-menu index="system-management">
+            <template #title>
+              <el-icon><Setting /></el-icon>
+              <span>系统管理</span>
+            </template>
+            <el-menu-item index="wechat-push">微信推送</el-menu-item>
+            <el-menu-item index="inheritance">资产传承</el-menu-item>
+            <el-menu-item index="sub-strategy">附属策略</el-menu-item>
+          </el-sub-menu>
+          
+          <!-- 交易历史（独立菜单项） -->
           <el-menu-item index="history">
             <el-icon><Histogram /></el-icon>
             <span>交易历史</span>
-          </el-menu-item>
-          <el-menu-item index="risk">
-            <el-icon><Warning /></el-icon>
-            <span>风险监控</span>
-          </el-menu-item>
-          <el-menu-item index="wechat-push">
-            <el-icon><ChatDotRound /></el-icon>
-            <span>微信推送</span>
-          </el-menu-item>
-          <el-menu-item index="operation">
-            <el-icon><Operation /></el-icon>
-            <span>操作执行</span>
-          </el-menu-item>
-          <el-menu-item index="sub-strategy">
-            <el-icon><Grid /></el-icon>
-            <span>附属策略</span>
-          </el-menu-item>
-          <el-menu-item index="evaluation">
-            <el-icon><TrendCharts /></el-icon>
-            <span>定期评估</span>
-          </el-menu-item>
-          <el-menu-item index="inheritance">
-            <el-icon><User /></el-icon>
-            <span>资产传承</span>
-          </el-menu-item>
-          <el-menu-item index="signal-priority">
-            <el-icon><Rank /></el-icon>
-            <span>信号等级</span>
-          </el-menu-item>
-          <el-menu-item index="emergency-fund">
-            <el-icon><Money /></el-icon>
-            <span>应急资金</span>
-          </el-menu-item>
-          <el-menu-item index="dividend">
-            <el-icon><Coin /></el-icon>
-            <span>股息管理</span>
-          </el-menu-item>
-          <el-menu-item index="settings">
-            <el-icon><Setting /></el-icon>
-            <span>系统设置</span>
           </el-menu-item>
         </el-menu>
       </el-aside>
@@ -111,20 +110,20 @@ const activeMenu = computed(() => route.name as string)
 const pageTitle = computed(() => {
   const titles: Record<string, string> = {
     dashboard: '组合概览',
-    portfolio: '资产配置',
-    rebalance: '再平衡管理',
+    portfolio: '战略资产配置',
+    settings: '组合基本参数',
+    evaluation: '核心投资原则',
+    operation: '操作执行',
+    rebalance: '再平衡操作',
     grid: '网格策略',
-    history: '交易历史',
+    dividend: '股息处理',
     risk: '风险监控',
-    'wechat-push': '微信推送服务',
-    operation: '操作执行与反馈',
-    'sub-strategy': '附属策略管理',
-    evaluation: '定期评估与系统维护',
-    inheritance: '资产传承与过户执行预案',
-    'signal-priority': '信号等级与冲突处理',
-    'emergency-fund': '生活应急资金管理',
-    dividend: '红利处理与股息再投资管理',
-    settings: '系统设置'
+    'emergency-fund': '应急资金',
+    'signal-priority': '信号等级',
+    'wechat-push': '微信推送',
+    inheritance: '资产传承',
+    'sub-strategy': '附属策略',
+    history: '交易历史'
   }
   return titles[route.name as string] || 'MAQuant'
 })
