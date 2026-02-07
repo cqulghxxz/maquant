@@ -56,6 +56,10 @@
             <el-icon><User /></el-icon>
             <span>资产传承</span>
           </el-menu-item>
+          <el-menu-item index="signal-priority">
+            <el-icon><Rank /></el-icon>
+            <span>信号等级</span>
+          </el-menu-item>
           <el-menu-item index="settings">
             <el-icon><Setting /></el-icon>
             <span>系统设置</span>

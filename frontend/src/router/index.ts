@@ -62,6 +62,11 @@ const router = createRouter({
       path: '/inheritance',
       name: 'inheritance',
       component: () => import('@/views/InheritanceView.vue')
+    },
+    {
+      path: '/signal-priority',
+      name: 'signal-priority',
+      component: () => import('@/views/SignalPriorityView.vue')
     }
   ]
 })
