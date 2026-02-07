@@ -14,6 +14,7 @@
           background-color="transparent"
           text-color="white"
           active-text-color="white"
+          unique-opened
         >
           <!-- 1. 组合概览（起点） -->
           <el-menu-item index="dashboard">
