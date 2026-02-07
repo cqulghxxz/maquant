@@ -67,6 +67,16 @@ const router = createRouter({
       path: '/signal-priority',
       name: 'signal-priority',
       component: () => import('@/views/SignalPriorityView.vue')
+    },
+    {
+      path: '/emergency-fund',
+      name: 'emergency-fund',
+      component: () => import('@/views/EmergencyFundView.vue')
+    },
+    {
+      path: '/dividend',
+      name: 'dividend',
+      component: () => import('@/views/DividendView.vue')
     }
   ]
 })

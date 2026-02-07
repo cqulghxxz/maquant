@@ -60,6 +60,14 @@
             <el-icon><Rank /></el-icon>
             <span>信号等级</span>
           </el-menu-item>
+          <el-menu-item index="emergency-fund">
+            <el-icon><Money /></el-icon>
+            <span>应急资金</span>
+          </el-menu-item>
+          <el-menu-item index="dividend">
+            <el-icon><Coin /></el-icon>
+            <span>股息管理</span>
+          </el-menu-item>
           <el-menu-item index="settings">
             <el-icon><Setting /></el-icon>
             <span>系统设置</span>
@@ -91,7 +99,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { House, PieChart, Refresh, Grid, Histogram, Setting, Warning } from '@element-plus/icons-vue'
+import { House, PieChart, Refresh, Grid, Histogram, Setting, Warning, ChatDotRound, Operation, TrendCharts, User, Rank, Money, Coin } from '@element-plus/icons-vue'
 import { usePortfolioStore } from './stores/portfolio'
 
 const route = useRoute()
@@ -108,6 +116,14 @@ const pageTitle = computed(() => {
     grid: '网格策略',
     history: '交易历史',
     risk: '风险监控',
+    'wechat-push': '微信推送服务',
+    operation: '操作执行与反馈',
+    'sub-strategy': '附属策略管理',
+    evaluation: '定期评估与系统维护',
+    inheritance: '资产传承与过户执行预案',
+    'signal-priority': '信号等级与冲突处理',
+    'emergency-fund': '生活应急资金管理',
+    dividend: '红利处理与股息再投资管理',
     settings: '系统设置'
   }
   return titles[route.name as string] || 'MAQuant'
