@@ -23,7 +23,7 @@ services:
       - --innodb-log-file-size=48M
 
     volumes:
-      - mysql_data:/var/lib/mysql
+      - ./data/mysql:/var/lib/mysql
       - ./init:/docker-entrypoint-initdb.d
       - ./backup:/backup
     networks:
@@ -47,8 +47,3 @@ services:
 networks:
   maquant-network:
     driver: bridge
-
-# 数据卷配置
-volumes:
-  mysql_data:
-    driver: local
