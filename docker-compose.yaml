@@ -1,0 +1,24 @@
+services:
+  mysql:
+    extends:
+      file: db/docker-compose.yml
+      service: mysql
+    
+  backend:
+    extends:
+      file: backend/docker-compose.yml  
+      service: backend
+    depends_on:
+      mysql:
+        condition: service_healthy
+        
+  frontend:
+    extends:
+      file: frontend/docker-compose.yml
+      service: frontend  
+    depends_on:
+      - backend
+
+networks:
+  maquant-network:
+    driver: bridge
