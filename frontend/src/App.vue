@@ -1,10 +1,59 @@
 <template>
   <div id="app">
+    <!-- 移动端遮罩层 -->
+    <div 
+      v-if="showMobileOverlay" 
+      class="mobile-overlay"
+      @click="closeMobileSidebar"
+    ></div>
+    
+    <!-- 移动端顶部栏 -->
+    <div class="mobile-header" v-if="isMobile">
+      <div class="mobile-header-content">
+        <div class="mobile-header-left">
+          <div class="mobile-logo" @click="toggleMobileSidebar">
+            <div class="mobile-logo-icon">M</div>
+            <span class="mobile-logo-text">MAQuant</span>
+          </div>
+        </div>
+        <div class="mobile-header-right">
+          <el-badge :value="totalAlerts" :hidden="totalAlerts === 0" class="mobile-badge">
+            <el-icon class="mobile-icon" @click="showNotifications">
+              <Bell />
+            </el-icon>
+          </el-badge>
+          <el-icon class="mobile-icon" @click="toggleUserMenu">
+            <User />
+          </el-icon>
+        </div>
+      </div>
+      <!-- 移动端用户菜单 -->
+      <div v-if="showUserMenu" class="mobile-user-menu">
+        <div class="user-menu-item" @click="handleUserCommand('profile')">
+          <el-icon><User /></el-icon>
+          <span>个人资料</span>
+        </div>
+        <div class="user-menu-item" @click="handleUserCommand('settings')">
+          <el-icon><Setting /></el-icon>
+          <span>系统设置</span>
+        </div>
+        <div class="user-menu-divider"></div>
+        <div class="user-menu-item logout" @click="handleUserCommand('logout')">
+          <el-icon><SwitchButton /></el-icon>
+          <span>退出登录</span>
+        </div>
+      </div>
+    </div>
+
     <el-container class="app-container">
-      <!-- 深色侧边栏 - 收窄 -->
+      <!-- 深色侧边栏 - 移动端优化 -->
       <el-aside 
-        :width="isCollapsed ? '64px' : '240px'" 
+        :width="getSidebarWidth" 
         class="dark-sidebar"
+        :class="{ 
+          'mobile-sidebar': isMobile,
+          'mobile-sidebar-open': showMobileSidebar
+        }"
       >
         <!-- 侧边栏顶部Logo区域 -->
         <div class="sidebar-header" @click="toggleSidebar">
@@ -32,7 +81,7 @@
           <el-menu
             :default-active="activeMenu"
             class="dark-menu"
-            :collapse="isCollapsed"
+            :collapse="isCollapsed && !isMobile"
             :collapse-transition="false"
             @select="handleMenuSelect"
             :unique-opened="true"
@@ -61,7 +110,7 @@
                     <el-icon><PieChart /></el-icon>
                   </div>
                   <span>投资配置</span>
-                  <div class="menu-badge" v-if="!isCollapsed && hasInvestmentConfigAlerts">1</div>
+                  <div class="menu-badge" v-if="hasInvestmentConfigAlerts">1</div>
                 </div>
               </template>
               <el-menu-item index="portfolio">
@@ -146,7 +195,7 @@
                     <el-icon><Bell /></el-icon>
                   </div>
                   <span>信号管理</span>
-                  <div class="menu-badge warning" v-if="!isCollapsed && signalAlertCount > 0">{{ signalAlertCount }}</div>
+                  <div class="menu-badge warning" v-if="signalAlertCount > 0">{{ signalAlertCount }}</div>
                 </div>
               </template>
               <el-menu-item index="operation">
@@ -223,7 +272,7 @@
         </div>
 
         <!-- 固定在底部的系统信息 -->
-        <div class="fixed-system-info" v-if="!isCollapsed">
+        <div class="fixed-system-info" v-if="!isCollapsed || isMobile">
           <div class="system-info">
             <!-- 系统状态和运行时间 -->
             <div class="system-status">
@@ -256,19 +305,11 @@
             </div>
           </div>
         </div>
-
-        <!-- 折叠状态下的底部 -->
-        <div class="fixed-system-info-collapsed" v-else>
-          <div class="system-info-mini">
-            <div class="status-dot-mini active"></div>
-            <div class="runtime-mini">{{ systemRuntimeDays }}天</div>
-          </div>
-        </div>
       </el-aside>
 
       <!-- 主内容区域 -->
       <el-container>
-        <el-header class="main-header">
+        <el-header class="main-header" v-if="!isMobile">
           <div class="header-content">
             <div class="breadcrumb">
               <el-breadcrumb separator="/">
@@ -309,17 +350,24 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { 
   House, PieChart, Refresh, Histogram, Setting, 
-  Warning, Bell, Expand, Fold, ArrowDown
+  Warning, Bell, Expand, Fold, ArrowDown,
+  User, SwitchButton
 } from '@element-plus/icons-vue'
 import { usePortfolioStore } from './stores/portfolio'
 
 const route = useRoute()
 const router = useRouter()
 const portfolioStore = usePortfolioStore()
+
+// 响应式状态
+const isMobile = ref(false)
+const windowWidth = ref(window.innerWidth)
+const showMobileSidebar = ref(false)
+const showUserMenu = ref(false)
 
 // 侧边栏折叠状态
 const isCollapsed = ref(false)
@@ -336,6 +384,30 @@ const systemInfo = ref({
   quarterlyInvestment: 7500, // 季度定投
   startDate: '2025.10.09', // 系统开始时间
 })
+
+// 计算侧边栏宽度
+const getSidebarWidth = computed(() => {
+  if (isMobile.value) {
+    return '280px'
+  }
+  return isCollapsed.value ? '64px' : '240px'
+})
+
+// 计算移动端遮罩显示
+const showMobileOverlay = computed(() => {
+  return isMobile.value && showMobileSidebar.value
+})
+
+// 监听窗口大小变化
+const handleResize = () => {
+  windowWidth.value = window.innerWidth
+  isMobile.value = windowWidth.value <= 768
+  
+  // 移动端自动隐藏侧边栏
+  if (!isMobile.value) {
+    showMobileSidebar.value = false
+  }
+}
 
 // 计算系统运行天数
 const systemRuntimeDays = computed(() => {
@@ -381,7 +453,26 @@ const totalAlerts = computed(() => {
 
 // 切换侧边栏折叠
 const toggleSidebar = () => {
-  isCollapsed.value = !isCollapsed.value
+  if (isMobile.value) {
+    showMobileSidebar.value = !showMobileSidebar.value
+  } else {
+    isCollapsed.value = !isCollapsed.value
+  }
+}
+
+// 切换移动端侧边栏
+const toggleMobileSidebar = () => {
+  showMobileSidebar.value = !showMobileSidebar.value
+}
+
+// 关闭移动端侧边栏
+const closeMobileSidebar = () => {
+  showMobileSidebar.value = false
+}
+
+// 切换用户菜单
+const toggleUserMenu = () => {
+  showUserMenu.value = !showUserMenu.value
 }
 
 const activeMenu = computed(() => route.name as string)
@@ -411,6 +502,10 @@ const pageTitle = computed(() => {
 
 const handleMenuSelect = (key: string) => {
   router.push({ name: key })
+  // 移动端选择菜单后自动关闭侧边栏
+  if (isMobile.value) {
+    showMobileSidebar.value = false
+  }
 }
 
 const handleUserCommand = (command: string) => {
@@ -426,6 +521,8 @@ const handleUserCommand = (command: string) => {
       // 这里添加实际的登出逻辑
       break
   }
+  // 关闭用户菜单
+  showUserMenu.value = false
 }
 
 const formatCurrency = (value: number) => {
@@ -445,7 +542,15 @@ const showNotifications = () => {
 }
 
 onMounted(() => {
+  // 初始化响应式检测
+  handleResize()
+  window.addEventListener('resize', handleResize)
+  
   portfolioStore.fetchPortfolioStatus()
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
 })
 </script>
 
@@ -459,7 +564,146 @@ onMounted(() => {
   height: 100vh;
 }
 
-/* 深色侧边栏样式 - 收窄 */
+/* 移动端遮罩 */
+.mobile-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 999;
+  animation: fadeIn 0.3s ease;
+}
+
+/* 移动端顶部栏 */
+.mobile-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 56px;
+  background: #ffffff;
+  border-bottom: 1px solid #e5e7eb;
+  z-index: 1000;
+  padding: 0 16px;
+  display: none;
+
+  .mobile-header-content {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 100%;
+  }
+
+  .mobile-header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    .mobile-logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+
+      .mobile-logo-icon {
+        width: 32px;
+        height: 32px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: bold;
+        font-size: 16px;
+      }
+
+      .mobile-logo-text {
+        font-size: 16px;
+        font-weight: 600;
+        color: #1f2937;
+      }
+    }
+  }
+
+  .mobile-header-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+
+    .mobile-icon {
+      font-size: 20px;
+      color: #6b7280;
+      cursor: pointer;
+      padding: 8px;
+      
+      &:hover {
+        color: #374151;
+        background: #f3f4f6;
+        border-radius: 8px;
+      }
+    }
+
+    .mobile-badge {
+      :deep(.el-badge__content) {
+        transform: scale(0.8);
+        transform-origin: top right;
+      }
+    }
+  }
+}
+
+/* 移动端用户菜单 */
+.mobile-user-menu {
+  position: absolute;
+  top: 100%;
+  right: 16px;
+  background: #ffffff;
+  border-radius: 8px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+  min-width: 180px;
+  z-index: 1001;
+  overflow: hidden;
+  animation: slideDown 0.3s ease;
+
+  .user-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+    font-size: 14px;
+    color: #374151;
+
+    &:hover {
+      background-color: #f3f4f6;
+    }
+
+    .el-icon {
+      font-size: 16px;
+      color: #6b7280;
+    }
+
+    &.logout {
+      color: #ef4444;
+      
+      .el-icon {
+        color: #ef4444;
+      }
+    }
+  }
+
+  .user-menu-divider {
+    height: 1px;
+    background: #e5e7eb;
+    margin: 4px 0;
+  }
+}
+
+/* 深色侧边栏样式 - 移动端优化 */
 .dark-sidebar {
   background: linear-gradient(180deg, #1a1d29 0%, #0f111a 100%);
   border-right: 1px solid rgba(255, 255, 255, 0.1);
@@ -469,6 +713,26 @@ onMounted(() => {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  z-index: 1000;
+
+  /* 移动端侧边栏样式 */
+  &.mobile-sidebar {
+    position: fixed;
+    left: -280px;
+    top: 0;
+    bottom: 0;
+    width: 280px;
+    transition: left 0.3s ease;
+    z-index: 1000;
+
+    &.mobile-sidebar-open {
+      left: 0;
+    }
+
+    .menu-wrapper {
+      padding-top: 0;
+    }
+  }
 
   .sidebar-header {
     padding: 20px 16px;
@@ -573,6 +837,7 @@ onMounted(() => {
     flex: 1;
     overflow-y: auto;
     overflow-x: hidden;
+    padding-bottom: 20px;
 
     /* 深色导航菜单 - 调整宽度 */
     .dark-menu {
@@ -892,43 +1157,6 @@ onMounted(() => {
       }
     }
   }
-
-  /* 折叠状态下的固定底部 */
-  .fixed-system-info-collapsed {
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
-    background: rgba(0, 0, 0, 0.2);
-    flex-shrink: 0;
-    padding: 12px 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-
-    .system-info-mini {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-
-      .status-dot-mini {
-        width: 6px;
-        height: 6px;
-        background: #10b981;
-        border-radius: 50%;
-
-        &.active {
-          animation: pulse 2s infinite;
-        }
-      }
-
-      .runtime-mini {
-        font-size: 10px;
-        color: rgba(255, 255, 255, 0.7);
-        font-weight: 500;
-        text-align: center;
-      }
-    }
-  }
 }
 
 /* 主内容区域 */
@@ -1022,8 +1250,13 @@ onMounted(() => {
 .main-content {
   padding: 0;
   background: #f9fafb;
-  height: calc(100vh - 56px);
   overflow-y: auto;
+  
+  /* 移动端适配 */
+  &.mobile-content {
+    margin-top: 56px;
+    height: calc(100vh - 56px);
+  }
 }
 
 /* 动画效果 */
@@ -1033,6 +1266,26 @@ onMounted(() => {
   }
   50% {
     opacity: 1;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
@@ -1063,23 +1316,177 @@ onMounted(() => {
 }
 
 /* 响应式设计 */
-@media (max-width: 992px) {
-  .dark-sidebar:not(.el-aside--collapse) {
-    position: fixed;
-    z-index: 1000;
-    height: 100%;
-    box-shadow: 4px 0 20px rgba(0, 0, 0, 0.3);
+/* 移动端 (768px以下) */
+@media (max-width: 768px) {
+  .mobile-header {
+    display: block !important;
   }
   
   .main-header {
-    margin-left: 0;
+    display: none !important;
+  }
+  
+  .app-container {
+    margin-top: 56px;
+  }
+  
+  .main-content {
+    margin-top: 56px;
+    height: calc(100vh - 56px) !important;
+    padding: 16px !important;
+  }
+  
+  /* 移动端内容区域优化 */
+  .el-main {
+    padding: 16px !important;
+  }
+  
+  /* 移动端字体大小调整 */
+  .dark-sidebar {
+    .menu-wrapper {
+      .dark-menu {
+        :deep(.el-menu-item),
+        :deep(.el-sub-menu__title) {
+          span {
+            font-size: 14px;
+          }
+        }
+        
+        :deep(.el-menu) {
+          .el-menu-item {
+            span {
+              font-size: 13px;
+            }
+          }
+        }
+      }
+    }
+  }
+  
+  /* 移动端侧边栏调整 */
+  .dark-sidebar:not(.mobile-sidebar) {
+    display: none !important;
+  }
+  
+  /* 移动端主内容区域全宽 */
+  .el-container > .el-container {
+    width: 100% !important;
+    margin-left: 0 !important;
+  }
+  
+  /* 移动端隐藏折叠状态 */
+  .el-aside--collapse {
+    width: 0 !important;
   }
 }
 
-@media (max-width: 768px) {
-  .header-right {
-    .header-actions {
-      display: none !important;
+/* 平板端 (769px - 992px) */
+@media (min-width: 769px) and (max-width: 992px) {
+  .dark-sidebar:not(.el-aside--collapse) {
+    width: 200px !important;
+  }
+  
+  .main-header {
+    padding: 0 16px;
+  }
+  
+  .main-content {
+    padding: 16px !important;
+  }
+  
+  /* 平板端调整字体大小 */
+  .logo-text {
+    .logo-main {
+      font-size: 13px !important;
+    }
+    
+    .logo-sub {
+      font-size: 10px !important;
+    }
+  }
+  
+  .menu-item span {
+    font-size: 12px !important;
+  }
+}
+
+/* 桌面端 (993px以上) */
+@media (min-width: 993px) {
+  .mobile-header {
+    display: none !important;
+  }
+  
+  .mobile-overlay {
+    display: none !important;
+  }
+  
+  .dark-sidebar.mobile-sidebar {
+    position: relative !important;
+    left: 0 !important;
+    width: v-bind(getSidebarWidth) !important;
+  }
+}
+
+/* 横屏优化 */
+@media (max-height: 600px) and (orientation: landscape) {
+  .mobile-header {
+    height: 48px;
+    padding: 0 12px;
+  }
+  
+  .main-content {
+    margin-top: 48px;
+    height: calc(100vh - 48px) !important;
+  }
+  
+  .dark-sidebar {
+    .sidebar-header {
+      padding: 12px 16px;
+    }
+    
+    .menu-wrapper {
+      .dark-menu {
+        :deep(.el-menu-item),
+        :deep(.el-sub-menu__title) {
+          height: 40px;
+          line-height: 40px;
+        }
+        
+        :deep(.el-menu) {
+          .el-menu-item {
+            height: 32px;
+            line-height: 32px;
+          }
+        }
+      }
+    }
+  }
+}
+
+/* 防止移动端横屏时字体过小 */
+@media (max-width: 768px) and (orientation: landscape) {
+  html {
+    font-size: 16px;
+  }
+  
+  .main-content {
+    padding: 12px !important;
+  }
+}
+
+/* 触摸设备优化 */
+@media (hover: none) and (pointer: coarse) {
+  .menu-item,
+  .user-info,
+  .mobile-icon {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  
+  .el-menu-item,
+  .el-sub-menu__title {
+    &:active {
+      background-color: rgba(255, 255, 255, 0.1) !important;
     }
   }
 }
