@@ -1,151 +1,388 @@
 <template>
   <div id="app">
-    <!-- 主内容区域 -->
     <el-container class="app-container">
-      <el-header class="header">
-        <div class="header-content">
-          <div class="header-left">
-            <!-- 应用标题 -->
-            <div class="app-title">
-              <h1>MAQuant</h1>
-              <span class="app-subtitle">进取型传子组合</span>
+      <!-- 深色侧边栏 - 收窄 -->
+      <el-aside 
+        :width="isCollapsed ? '64px' : '240px'" 
+        class="dark-sidebar"
+      >
+        <!-- 侧边栏顶部Logo区域 -->
+        <div class="sidebar-header" @click="toggleSidebar">
+          <div class="logo-container">
+            <div class="logo">
+              <div class="logo-icon-wrapper">
+                <span class="logo-icon">M</span>
+                <div class="logo-glow"></div>
+              </div>
+              <transition name="fade">
+                <div v-show="!isCollapsed" class="logo-text">
+                  <span class="logo-main">MAQuant</span>
+                  <span class="logo-sub">量化投资系统</span>
+                </div>
+              </transition>
             </div>
-          </div>
-          
-          <div class="header-center">
-            <h1>{{ pageTitle }}</h1>
-          </div>
-          
-          <div class="header-right">
-            <!-- 顶部状态栏 -->
-            <div class="header-stats">
-              <span>总资产: {{ formatCurrency(portfolioStatus.totalAssets) }}</span>
-              <span>现金: {{ formatCurrency(portfolioStatus.cashBalance) }}</span>
-              <span>下次再平衡: {{ portfolioStatus.nextRebalanceDate }}</span>
-            </div>
-            
-            <!-- 右上角悬浮式菜单按钮 -->
-            <div class="floating-menu-btn" @click="toggleMenu">
-              <el-icon><Menu /></el-icon>              
-            </div>
+            <el-icon class="collapse-btn" :class="{ 'is-collapsed': isCollapsed }">
+              <component :is="isCollapsed ? 'Expand' : 'Fold'" />
+            </el-icon>
           </div>
         </div>
-      </el-header>
 
-      <!-- 悬浮式下拉菜单 -->
-      <transition name="slide-down">
-        <div v-show="!isMenuCollapsed" class="floating-dropdown-menu">
+        <!-- 导航菜单区域 -->
+        <div class="menu-wrapper">
           <el-menu
             :default-active="activeMenu"
-            class="dropdown-menu"
+            class="dark-menu"
+            :collapse="isCollapsed"
+            :collapse-transition="false"
             @select="handleMenuSelect"
-            background-color="#ffffff"
-            text-color="#606266"
-            active-text-color="#1890ff"
-            unique-opened
+            :unique-opened="true"
+            background-color="#1a1d29"
+            text-color="rgba(255, 255, 255, 0.8)"
+            active-text-color="#ffffff"
           >
-            <!-- 1. 组合概览（起点） -->
+            <!-- 1. 组合概览 -->
             <el-menu-item index="dashboard">
-              <el-icon><House /></el-icon>
-              <span>组合概览</span>
+              <template #title>
+                <div class="menu-item">
+                  <div class="menu-icon-wrapper">
+                    <el-icon><House /></el-icon>
+                  </div>
+                  <span>组合概览</span>
+                  <div class="menu-indicator" v-if="activeMenu === 'dashboard'"></div>
+                </div>
+              </template>
             </el-menu-item>
-            
-            <!-- 2. 投资配置（基础设定） -->
+
+            <!-- 2. 投资配置 -->
             <el-sub-menu index="investment-config">
               <template #title>
-                <el-icon><PieChart /></el-icon>
-                <span>投资配置</span>
+                <div class="menu-item">
+                  <div class="menu-icon-wrapper">
+                    <el-icon><PieChart /></el-icon>
+                  </div>
+                  <span>投资配置</span>
+                  <div class="menu-badge" v-if="!isCollapsed && hasInvestmentConfigAlerts">1</div>
+                </div>
               </template>
-              <el-menu-item index="portfolio">战略资产配置</el-menu-item>
-              <el-menu-item index="settings">组合基本参数</el-menu-item>
-              <el-menu-item index="evaluation">核心投资原则</el-menu-item>
+              <el-menu-item index="portfolio">
+                <div class="submenu-item">
+                  <div class="submenu-dot"></div>
+                  <span>战略资产配置</span>
+                </div>
+              </el-menu-item>
+              <el-menu-item index="settings">
+                <div class="submenu-item">
+                  <div class="submenu-dot"></div>
+                  <span>组合基本参数</span>
+                </div>
+              </el-menu-item>
+              <el-menu-item index="evaluation">
+                <div class="submenu-item">
+                  <div class="submenu-dot"></div>
+                  <span>核心投资原则</span>
+                </div>
+              </el-menu-item>
             </el-sub-menu>
-            
-            <!-- 3. 投资策略（执行机制） -->
+
+            <!-- 3. 投资策略 -->
             <el-sub-menu index="investment-strategy">
               <template #title>
-                <el-icon><Refresh /></el-icon>
-                <span>投资策略</span>
+                <div class="menu-item">
+                  <div class="menu-icon-wrapper">
+                    <el-icon><Refresh /></el-icon>
+                  </div>
+                  <span>投资策略</span>
+                </div>
               </template>
-              <el-menu-item index="rebalance">再平衡策略</el-menu-item>
-              <el-menu-item index="grid">网格策略</el-menu-item>
-              <el-menu-item index="dividend">股息策略</el-menu-item>
+              <el-menu-item index="rebalance">
+                <div class="submenu-item">
+                  <div class="submenu-dot"></div>
+                  <span>再平衡策略</span>
+                </div>
+              </el-menu-item>
+              <el-menu-item index="grid">
+                <div class="submenu-item">
+                  <div class="submenu-dot"></div>
+                  <span>网格策略</span>
+                </div>
+              </el-menu-item>
+              <el-menu-item index="dividend">
+                <div class="submenu-item">
+                  <div class="submenu-dot"></div>
+                  <span>股息策略</span>
+                </div>
+              </el-menu-item>
             </el-sub-menu>
-            
-            <!-- 4. 风险管理（安全保障） -->
+
+            <!-- 4. 风险管理 -->
             <el-sub-menu index="risk-management">
               <template #title>
-                <el-icon><Warning /></el-icon>
-                <span>风险管理</span>
+                <div class="menu-item">
+                  <div class="menu-icon-wrapper">
+                    <el-icon><Warning /></el-icon>
+                  </div>
+                  <span>风险管理</span>
+                </div>
               </template>
-              <el-menu-item index="risk">风险监控</el-menu-item>
-              <el-menu-item index="emergency-fund">应急资金</el-menu-item>
+              <el-menu-item index="risk">
+                <div class="submenu-item">
+                  <div class="submenu-dot"></div>
+                  <span>风险监控</span>
+                </div>
+              </el-menu-item>
+              <el-menu-item index="emergency-fund">
+                <div class="submenu-item">
+                  <div class="submenu-dot"></div>
+                  <span>应急资金</span>
+                </div>
+              </el-menu-item>
             </el-sub-menu>
-            
-            <!-- 5. 信号管理（执行触发） -->
+
+            <!-- 5. 信号管理 -->
             <el-sub-menu index="signal-management">
               <template #title>
-                <el-icon><Bell /></el-icon>
-                <span>信号管理</span>
+                <div class="menu-item">
+                  <div class="menu-icon-wrapper">
+                    <el-icon><Bell /></el-icon>
+                  </div>
+                  <span>信号管理</span>
+                  <div class="menu-badge warning" v-if="!isCollapsed && signalAlertCount > 0">{{ signalAlertCount }}</div>
+                </div>
               </template>
-              <el-menu-item index="operation">交易信号</el-menu-item>
-              <el-menu-item index="warning-signal">警告信号</el-menu-item>
-              <el-menu-item index="alert-signal">报警信号</el-menu-item>
-              <el-menu-item index="signal-priority">信号等级</el-menu-item>
+              <el-menu-item index="operation">
+                <div class="submenu-item">
+                  <div class="submenu-dot"></div>
+                  <span>交易信号</span>
+                  <div class="submenu-badge" v-if="operationAlertCount > 0">{{ operationAlertCount }}</div>
+                </div>
+              </el-menu-item>
+              <el-menu-item index="warning-signal">
+                <div class="submenu-item">
+                  <div class="submenu-dot"></div>
+                  <span>警告信号</span>
+                  <div class="submenu-badge warning" v-if="warningAlertCount > 0">{{ warningAlertCount }}</div>
+                </div>
+              </el-menu-item>
+              <el-menu-item index="alert-signal">
+                <div class="submenu-item">
+                  <div class="submenu-dot"></div>
+                  <span>报警信号</span>
+                </div>
+              </el-menu-item>
+              <el-menu-item index="signal-priority">
+                <div class="submenu-item">
+                  <div class="submenu-dot"></div>
+                  <span>信号等级</span>
+                </div>
+              </el-menu-item>
             </el-sub-menu>
-            
-            <!-- 6. 交易历史（结果记录） -->
+
+            <!-- 6. 交易历史 -->
             <el-menu-item index="history">
-              <el-icon><Histogram /></el-icon>
-              <span>交易历史</span>
+              <template #title>
+                <div class="menu-item">
+                  <div class="menu-icon-wrapper">
+                    <el-icon><Histogram /></el-icon>
+                  </div>
+                  <span>交易历史</span>
+                  <div class="menu-indicator" v-if="activeMenu === 'history'"></div>
+                </div>
+              </template>
             </el-menu-item>
-            
-            <!-- 7. 系统管理（后台支持） -->
+
+            <!-- 7. 系统管理 -->
             <el-sub-menu index="system-management">
               <template #title>
-                <el-icon><Setting /></el-icon>
-                <span>系统管理</span>
+                <div class="menu-item">
+                  <div class="menu-icon-wrapper">
+                    <el-icon><Setting /></el-icon>
+                  </div>
+                  <span>系统管理</span>
+                </div>
               </template>
-              <el-menu-item index="wechat-push">微信推送</el-menu-item>
-              <el-menu-item index="inheritance">资产传承</el-menu-item>
-              <el-menu-item index="sub-strategy">附属策略</el-menu-item>
+              <el-menu-item index="wechat-push">
+                <div class="submenu-item">
+                  <div class="submenu-dot"></div>
+                  <span>微信推送</span>
+                </div>
+              </el-menu-item>
+              <el-menu-item index="inheritance">
+                <div class="submenu-item">
+                  <div class="submenu-dot"></div>
+                  <span>资产传承</span>
+                </div>
+              </el-menu-item>
+              <el-menu-item index="sub-strategy">
+                <div class="submenu-item">
+                  <div class="submenu-dot"></div>
+                  <span>附属策略</span>
+                </div>
+              </el-menu-item>
             </el-sub-menu>
           </el-menu>
         </div>
-      </transition>
 
-      <el-main class="main-content">
-        <router-view />
-      </el-main>
+        <!-- 固定在底部的系统信息 -->
+        <div class="fixed-system-info" v-if="!isCollapsed">
+          <div class="system-info">
+            <!-- 系统状态和运行时间 -->
+            <div class="system-status">
+              <div class="status-item">
+                <div class="status-dot active"></div>
+                <span class="status-text">系统信息</span>
+              </div>
+              <div class="runtime-info">
+                <div class="runtime-item">
+                  <span class="runtime-label">运行时间</span>
+                  <span class="runtime-value">{{ systemRuntime }}</span>
+                </div>
+              </div>
+            </div>
+            
+            <!-- 系统基础数据 -->
+            <div class="system-basics">
+              <div class="basic-item">
+                <span class="basic-label">初始金额</span>
+                <span class="basic-value">{{ formatCurrency(systemInfo.initialAmount) }}</span>
+              </div>
+              <div class="basic-item">
+                <span class="basic-label">季度定投</span>
+                <span class="basic-value">{{ formatCurrency(systemInfo.quarterlyInvestment) }}</span>
+              </div>
+              <div class="basic-item">
+                <span class="basic-label">启动时间</span>
+                <span class="basic-value date">{{ systemInfo.startDate }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 折叠状态下的底部 -->
+        <div class="fixed-system-info-collapsed" v-else>
+          <div class="system-info-mini">
+            <div class="status-dot-mini active"></div>
+            <div class="runtime-mini">{{ systemRuntimeDays }}天</div>
+          </div>
+        </div>
+      </el-aside>
+
+      <!-- 主内容区域 -->
+      <el-container>
+        <el-header class="main-header">
+          <div class="header-content">
+            <div class="breadcrumb">
+              <el-breadcrumb separator="/">
+                <el-breadcrumb-item :to="{ path: '/' }">首页</el-breadcrumb-item>
+                <el-breadcrumb-item>{{ pageTitle }}</el-breadcrumb-item>
+              </el-breadcrumb>
+            </div>
+            <div class="header-right">              
+              <div class="user-info">
+                <div class="user-avatar">
+                  <el-avatar :size="32" src="https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png" />
+                </div>
+                <div class="user-detail">
+                  <span class="user-name">管理员</span>
+                  <span class="user-role">量化投资师</span>
+                </div>
+                <el-dropdown @command="handleUserCommand">
+                  <el-icon class="more-btn"><ArrowDown /></el-icon>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item command="profile">个人资料</el-dropdown-item>
+                      <el-dropdown-item command="settings">系统设置</el-dropdown-item>
+                      <el-dropdown-item divided command="logout">退出登录</el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
+              </div>
+            </div>
+          </div>
+        </el-header>
+
+        <el-main class="main-content">
+          <router-view />
+        </el-main>
+      </el-container>
     </el-container>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { House, PieChart, Refresh, Histogram, Setting, Warning, Bell, Menu } from '@element-plus/icons-vue'
+import { 
+  House, PieChart, Refresh, Histogram, Setting, 
+  Warning, Bell, Expand, Fold, ArrowDown
+} from '@element-plus/icons-vue'
 import { usePortfolioStore } from './stores/portfolio'
-
-// 菜单折叠状态（默认折叠）
-const isMenuCollapsed = ref(true)
-
-// 切换菜单折叠状态
-const toggleMenu = () => {
-  isMenuCollapsed.value = !isMenuCollapsed.value
-}
-
-// 点击页面其他地方关闭菜单
-const closeMenu = (event: MouseEvent) => {
-  const target = event.target as HTMLElement
-  if (!target.closest('.floating-menu-btn') && !target.closest('.floating-dropdown-menu')) {
-    isMenuCollapsed.value = true
-  }
-}
 
 const route = useRoute()
 const router = useRouter()
 const portfolioStore = usePortfolioStore()
+
+// 侧边栏折叠状态
+const isCollapsed = ref(false)
+
+// 模拟的警报数据
+const hasInvestmentConfigAlerts = ref(false)
+const signalAlertCount = ref(2)
+const operationAlertCount = ref(1)
+const warningAlertCount = ref(1)
+
+// 系统基础信息
+const systemInfo = ref({
+  initialAmount: 300000, // 初始金额
+  quarterlyInvestment: 7500, // 季度定投
+  startDate: '2025.10.09', // 系统开始时间
+})
+
+// 计算系统运行天数
+const systemRuntimeDays = computed(() => {
+  const startDate = new Date('2025-10-09')
+  const now = new Date()
+  const diffTime = Math.abs(now.getTime() - startDate.getTime())
+  return Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+})
+
+// 计算系统运行时间（年-月-天）
+const systemRuntime = computed(() => {
+  const startDate = new Date('2025-10-09')
+  const now = new Date()
+  
+  let years = now.getFullYear() - startDate.getFullYear()
+  let months = now.getMonth() - startDate.getMonth()
+  let days = now.getDate() - startDate.getDate()
+  
+  // 调整月份和天数
+  if (days < 0) {
+    months -= 1
+    days += new Date(now.getFullYear(), now.getMonth(), 0).getDate()
+  }
+  
+  if (months < 0) {
+    years -= 1
+    months += 12
+  }
+  
+  if (years > 0) {
+    return `${years}年${months}月${days}天`
+  } else if (months > 0) {
+    return `${months}月${days}天`
+  } else {
+    return `${days}天`
+  }
+})
+
+// 计算总警报数
+const totalAlerts = computed(() => {
+  return signalAlertCount.value
+})
+
+// 切换侧边栏折叠
+const toggleSidebar = () => {
+  isCollapsed.value = !isCollapsed.value
+}
 
 const activeMenu = computed(() => route.name as string)
 
@@ -172,241 +409,678 @@ const pageTitle = computed(() => {
   return titles[route.name as string] || 'MAQuant'
 })
 
-const portfolioStatus = computed(() => portfolioStore.portfolioStatus)
-
 const handleMenuSelect = (key: string) => {
   router.push({ name: key })
-  isMenuCollapsed.value = true // 选择后自动关闭菜单
+}
+
+const handleUserCommand = (command: string) => {
+  switch (command) {
+    case 'profile':
+      console.log('打开个人资料')
+      break
+    case 'settings':
+      console.log('打开系统设置')
+      break
+    case 'logout':
+      console.log('用户登出')
+      // 这里添加实际的登出逻辑
+      break
+  }
 }
 
 const formatCurrency = (value: number) => {
   return `¥${(value / 10000).toFixed(2)}万`
 }
 
+const refreshData = () => {
+  portfolioStore.fetchPortfolioStatus()
+  // 模拟刷新后重置一些警报
+  signalAlertCount.value = Math.max(0, signalAlertCount.value - 1)
+  operationAlertCount.value = Math.max(0, operationAlertCount.value - 1)
+}
+
+const showNotifications = () => {
+  console.log('显示通知面板')
+  // 这里可以显示通知对话框
+}
+
 onMounted(() => {
   portfolioStore.fetchPortfolioStatus()
-  // 添加全局点击事件监听
-  document.addEventListener('click', closeMenu)
-})
-
-onUnmounted(() => {
-  // 移除事件监听
-  document.removeEventListener('click', closeMenu)
 })
 </script>
 
 <style scoped lang="scss">
+#app {
+  height: 100vh;
+  overflow: hidden;
+}
+
 .app-container {
   height: 100vh;
-  
-  /* 下拉菜单动画 */
-  .slide-down-enter-active, .slide-down-leave-active {
-    transition: all 0.3s ease;
-    transform-origin: top center;
-  }
-  
-  .slide-down-enter-from {
-    opacity: 0;
-    transform: translateY(-10px) scaleY(0.9);
-  }
-  
-  .slide-down-leave-to {
-    opacity: 0;
-    transform: translateY(-10px) scaleY(0.9);
-  }
-  
-  .header {
-    background-color: #ffffff;
-    border-bottom: 1px solid #f0f0f0;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
-    height: 60px;
-    padding: 0 20px;
+}
+
+/* 深色侧边栏样式 - 收窄 */
+.dark-sidebar {
+  background: linear-gradient(180deg, #1a1d29 0%, #0f111a 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 4px 0 20px rgba(0, 0, 0, 0.3);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+
+  .sidebar-header {
+    padding: 20px 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+    flex-shrink: 0;
     
-    .header-content {
+    &:hover {
+      background-color: rgba(255, 255, 255, 0.05);
+    }
+
+    .logo-container {
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      height: 100%;
-      position: relative;
-      
-      .header-left {
+      justify-content: space-between;
+      min-height: 40px;
+
+      .logo {
         display: flex;
         align-items: center;
-        
-        .app-title {
+        gap: 12px;
+
+        .logo-icon-wrapper {
+          position: relative;
+          width: 36px;
+          height: 36px;
+          flex-shrink: 0;
+
+          .logo-icon {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 18px;
+            position: relative;
+            z-index: 1;
+          }
+
+          .logo-glow {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 44px;
+            height: 44px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 10px;
+            filter: blur(8px);
+            opacity: 0.6;
+            animation: pulse 2s infinite;
+          }
+        }
+
+        .logo-text {
           display: flex;
           flex-direction: column;
-          align-items: flex-start;
-          
-          h1 {
-            margin: 0;
-            font-size: 18px;
+          gap: 2px;
+          overflow: hidden;
+
+          .logo-main {
+            font-size: 15px;
             font-weight: 600;
-            color: #1890ff;
-            line-height: 1.2;
+            color: white;
+            white-space: nowrap;
           }
-          
-          .app-subtitle {
-            font-size: 12px;
-            color: #8c8c8c;
-            margin-top: 2px;
-          }
-        }
-      }
-      
-      .header-center {
-        flex: 1;
-        text-align: center;
-        
-        h1 {
-          margin: 0;
-          font-size: 18px;
-          font-weight: 600;
-          color: #262626;
-        }
-      }
-      
-      .header-right {
-        display: flex;
-        align-items: center;
-        gap: 24px;
-        
-        .header-stats {
-          display: flex;
-          gap: 24px;
-          
-          span {
-            font-size: 14px;
-            font-weight: 500;
-            color: #595959;
+
+          .logo-sub {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.6);
             white-space: nowrap;
           }
         }
+      }
+
+      .collapse-btn {
+        color: rgba(255, 255, 255, 0.6);
+        font-size: 16px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        flex-shrink: 0;
         
-        .floating-menu-btn {
+        &:hover {
+          color: white;
+          transform: scale(1.1);
+        }
+        
+        &.is-collapsed {
+          transform: rotate(180deg);
+        }
+      }
+    }
+  }
+
+  /* 菜单包装器 - 可滚动 */
+  .menu-wrapper {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    /* 深色导航菜单 - 调整宽度 */
+    .dark-menu {
+      border: none;
+      padding: 12px 0;
+      width: 100%;
+
+      /* 手风琴模式优化 */
+      :deep(.el-sub-menu) {
+        &.is-opened {
+          > .el-sub-menu__title {
+            background-color: rgba(255, 255, 255, 0.05) !important;
+            
+            .menu-item {
+              .menu-icon-wrapper {
+                background: rgba(102, 126, 234, 0.3);
+                
+                .el-icon {
+                  color: white;
+                }
+              }
+              
+              span {
+                color: white;
+                font-weight: 500;
+              }
+            }
+          }
+        }
+      }
+
+      :deep(.el-menu-item),
+      :deep(.el-sub-menu__title) {
+        height: 44px;
+        line-height: 44px;
+        padding: 0 16px !important;
+        transition: all 0.3s ease;
+        margin: 2px 0;
+        border-radius: 0;
+
+        &:hover {
+          background-color: rgba(255, 255, 255, 0.05) !important;
+          color: white !important;
+          
+          .menu-item {
+            .menu-icon-wrapper {
+              background: rgba(102, 126, 234, 0.2);
+              
+              .el-icon {
+                color: white;
+              }
+            }
+          }
+        }
+
+        &.is-active {
+          background: linear-gradient(90deg, rgba(102, 126, 234, 0.2) 0%, rgba(102, 126, 234, 0.1) 100%) !important;
+          position: relative;
+
+          &::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: linear-gradient(to bottom, #667eea, #764ba2);
+          }
+
+          .menu-item {
+            .menu-icon-wrapper {
+              background: rgba(102, 126, 234, 0.3);
+              
+              .el-icon {
+                color: white;
+              }
+            }
+          }
+        }
+
+        .menu-item {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          height: 100%;
+          width: 100%;
+          position: relative;
+
+          .menu-icon-wrapper {
+            width: 30px;
+            height: 30px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.1);
+            flex-shrink: 0;
+            transition: all 0.3s ease;
+
+            .el-icon {
+              font-size: 15px;
+              color: rgba(255, 255, 255, 0.8);
+              transition: color 0.3s ease;
+            }
+          }
+
+          span {
+            font-size: 13px;
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex: 1;
+          }
+
+          .menu-indicator {
+            width: 5px;
+            height: 5px;
+            background: #667eea;
+            border-radius: 50%;
+            margin-left: 6px;
+            box-shadow: 0 0 6px rgba(102, 126, 234, 0.8);
+          }
+
+          .menu-badge {
+            min-width: 16px;
+            height: 16px;
+            padding: 0 3px;
+            background: #ef4444;
+            color: white;
+            font-size: 10px;
+            font-weight: 600;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            &.warning {
+              background: #f59e0b;
+            }
+          }
+        }
+      }
+
+      /* 二级菜单 - 调整宽度 */
+      :deep(.el-menu) {
+        background-color: rgba(0, 0, 0, 0.2) !important;
+        
+        .el-menu-item {
+          padding-left: 56px !important;
+          height: 36px;
+          line-height: 36px;
+          background-color: transparent !important;
+
+          &:hover {
+            background-color: rgba(255, 255, 255, 0.05) !important;
+          }
+
+          &.is-active {
+            background: linear-gradient(90deg, rgba(102, 126, 234, 0.15) 0%, rgba(102, 126, 234, 0.05) 100%) !important;
+
+            .submenu-item {
+              .submenu-dot {
+                background: #667eea;
+                box-shadow: 0 0 6px rgba(102, 126, 234, 0.8);
+              }
+
+              span {
+                color: white;
+                font-weight: 500;
+              }
+            }
+          }
+
+          .submenu-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+
+            .submenu-dot {
+              width: 4px;
+              height: 4px;
+              background-color: rgba(255, 255, 255, 0.4);
+              border-radius: 50%;
+              flex-shrink: 0;
+              transition: all 0.3s ease;
+            }
+
+            span {
+              font-size: 12px;
+              color: rgba(255, 255, 255, 0.7);
+              transition: all 0.3s ease;
+              flex: 1;
+            }
+
+            .submenu-badge {
+              min-width: 14px;
+              height: 14px;
+              padding: 0 3px;
+              background: #ef4444;
+              color: white;
+              font-size: 9px;
+              font-weight: 600;
+              border-radius: 7px;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+
+              &.warning {
+                background: #f59e0b;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /* 固定在底部的系统信息 */
+  .fixed-system-info {
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(0, 0, 0, 0.2);
+    flex-shrink: 0;
+
+    .system-info {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      
+      /* 系统状态和运行时间 */
+      .system-status {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        
+        .status-item {
           display: flex;
           align-items: center;
           gap: 6px;
-          color: #1890ff;
-          cursor: pointer;
-          padding: 8px 16px;
-          border-radius: 6px;
-          background-color: #f0f8ff;
-          border: 1px solid #1890ff;
-          transition: all 0.3s ease;
-          position: relative;
-          z-index: 1001; /* 确保按钮在菜单上方 */
           
-          &:hover {
-            background-color: #1890ff;
-            color: white;
-            transform: translateY(-1px);
-            box-shadow: 0 2px 8px rgba(24, 144, 255, 0.3);
+          .status-dot {
+            width: 6px;
+            height: 6px;
+            background: #10b981;
+            border-radius: 50%;
+            
+            &.active {
+              animation: pulse 2s infinite;
+            }
           }
           
-          .el-icon {
-            font-size: 18px;
+          .status-text {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.8);
+            font-weight: 500;
+          }
+        }
+        
+        .runtime-info {
+          .runtime-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            
+            .runtime-label {
+              font-size: 11px;
+              color: rgba(255, 255, 255, 0.6);
+            }
+            
+            .runtime-value {
+              font-size: 11px;
+              color: rgba(255, 255, 255, 0.9);
+              font-weight: 500;
+            }
+          }
+        }
+      }
+      
+      /* 系统基础数据 */
+      .system-basics {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        
+        .basic-item {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 4px 0;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+          
+          &:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
           }
           
-          span {
-            font-size: 14px;
+          .basic-label {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.6);
+            white-space: nowrap;
+          }
+          
+          .basic-value {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.9);
+            font-weight: 500;
+            text-align: right;
+            white-space: nowrap;
+            
+            &.date {
+              color: #667eea;
+              font-size: 11px;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /* 折叠状态下的固定底部 */
+  .fixed-system-info-collapsed {
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(0, 0, 0, 0.2);
+    flex-shrink: 0;
+    padding: 12px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+
+    .system-info-mini {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+
+      .status-dot-mini {
+        width: 6px;
+        height: 6px;
+        background: #10b981;
+        border-radius: 50%;
+
+        &.active {
+          animation: pulse 2s infinite;
+        }
+      }
+
+      .runtime-mini {
+        font-size: 10px;
+        color: rgba(255, 255, 255, 0.7);
+        font-weight: 500;
+        text-align: center;
+      }
+    }
+  }
+}
+
+/* 主内容区域 */
+.main-header {
+  height: 56px;
+  background: #ffffff;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+
+  .header-content {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+
+    .breadcrumb {
+      :deep(.el-breadcrumb) {
+        font-size: 14px;
+        
+        .el-breadcrumb__inner {
+          color: #6b7280;
+          
+          &.is-link {
+            color: #374151;
             font-weight: 500;
           }
         }
       }
     }
-  }
-  
-  /* 悬浮式下拉菜单 */
-  .floating-dropdown-menu {
-    position: absolute;
-    top: 70px; /* 距离顶部状态栏的距离 */
-    right: 20px;
-    width: 240px;
-    background-color: #ffffff;
-    border-radius: 8px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-    z-index: 1000;
-    border: 1px solid #e8e8e8;
-    
-    .dropdown-menu {
-      border: none;
-      border-radius: 8px;
-      
-      :deep(.el-menu-item) {
-        height: 44px;
-        line-height: 44px;
-        font-size: 14px;
-        transition: all 0.2s ease;
-        
-        &.is-active {
-          background-color: #ecf5ff !important;
-          color: #1890ff !important;
-          font-weight: 500;
-        }
-        
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+
+      .user-info {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 8px;
+        border-radius: 8px;
+        transition: all 0.3s ease;
+        cursor: pointer;
+
         &:hover {
-          background-color: #f5f7fa !important;
-          color: #1890ff !important;
+          background: #f3f4f6;
         }
-        
-        .el-icon {
-          margin-right: 10px;
-          font-size: 16px;
+
+        .user-avatar {
+          .el-avatar {
+            border: 2px solid #f3f4f6;
+          }
         }
-      }
-      
-      :deep(.el-sub-menu) {
-        .el-sub-menu__title {
-          height: 44px;
-          line-height: 44px;
+
+        .user-detail {
+          display: flex;
+          flex-direction: column;
+          gap: 1px;
+
+          .user-name {
+            font-size: 13px;
+            font-weight: 500;
+            color: #111827;
+            white-space: nowrap;
+          }
+
+          .user-role {
+            font-size: 10px;
+            color: #6b7280;
+            white-space: nowrap;
+          }
+        }
+
+        .more-btn {
+          color: #9ca3af;
           font-size: 14px;
-          transition: all 0.2s ease;
+          cursor: pointer;
+          transition: color 0.3s ease;
           
           &:hover {
-            background-color: #f5f7fa !important;
-            color: #1890ff !important;
-          }
-          
-          .el-icon {
-            margin-right: 10px;
-            font-size: 16px;
-          }
-        }
-        
-        /* 二级菜单样式 */
-        .el-menu {
-          background-color: #ffffff !important;
-          border: none;
-          border-radius: 4px;
-          box-shadow: none;
-          
-          .el-menu-item {
-            padding-left: 50px !important;
-            height: 40px;
-            line-height: 40px;
-            font-size: 13px;
-            
-            &:hover {
-              background-color: #f5f7fa !important;
-              color: #1890ff !important;
-            }
-            
-            &.is-active {
-              background-color: #ecf5ff !important;
-              color: #1890ff !important;
-            }
+            color: #374151;
           }
         }
       }
     }
   }
+}
+
+.main-content {
+  padding: 0;
+  background: #f9fafb;
+  height: calc(100vh - 56px);
+  overflow-y: auto;
+}
+
+/* 动画效果 */
+@keyframes pulse {
+  0%, 100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.fade-enter-active, .fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.fade-enter-from, .fade-leave-to {
+  opacity: 0;
+}
+
+/* 侧边栏滚动条样式 */
+.menu-wrapper::-webkit-scrollbar {
+  width: 4px;
+}
+
+.menu-wrapper::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.menu-wrapper::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 2px;
+}
+
+.menu-wrapper::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* 响应式设计 */
+@media (max-width: 992px) {
+  .dark-sidebar:not(.el-aside--collapse) {
+    position: fixed;
+    z-index: 1000;
+    height: 100%;
+    box-shadow: 4px 0 20px rgba(0, 0, 0, 0.3);
+  }
   
-  .main-content {
-    padding: 20px;
-    background-color: #fafafa;
-    height: calc(100vh - 60px);
-    overflow-y: auto;
+  .main-header {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  .header-right {
+    .header-actions {
+      display: none !important;
+    }
   }
 }
 </style>
