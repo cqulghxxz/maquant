@@ -344,6 +344,13 @@
         <el-main class="main-content">
           <router-view />
         </el-main>
+        
+        <!-- 版权页脚 -->
+        <el-footer class="app-footer" height="40px">
+          <div class="footer-content">
+            <span class="copyright">© 2025 MAQuant 量化投资系统 版权所有</span>
+          </div>
+        </el-footer>
       </el-container>
     </el-container>
   </div>
@@ -1162,11 +1169,12 @@ onUnmounted(() => {
 /* 主内容区域 */
 .main-header {
   height: 56px;
-  background: #ffffff;
-  border-bottom: 1px solid #e5e7eb;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
   padding: 0 20px;
   display: flex;
   align-items: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 
   .header-content {
     display: flex;
@@ -1179,11 +1187,15 @@ onUnmounted(() => {
         font-size: 14px;
         
         .el-breadcrumb__inner {
-          color: #6b7280;
+          color: #64748b;
           
           &.is-link {
-            color: #374151;
+            color: #334155;
             font-weight: 500;
+            
+            &:hover {
+              color: #0ea5e9;
+            }
           }
         }
       }
@@ -1204,7 +1216,7 @@ onUnmounted(() => {
         cursor: pointer;
 
         &:hover {
-          background: #f3f4f6;
+          background: #f1f5f9
         }
 
         .user-avatar {
@@ -1221,25 +1233,25 @@ onUnmounted(() => {
           .user-name {
             font-size: 13px;
             font-weight: 500;
-            color: #111827;
+            color: #1e293b;
             white-space: nowrap;
           }
 
           .user-role {
             font-size: 10px;
-            color: #6b7280;
+            color: #64748b;
             white-space: nowrap;
           }
         }
 
         .more-btn {
-          color: #9ca3af;
+          color: #64748b;
           font-size: 14px;
           cursor: pointer;
           transition: color 0.3s ease;
           
           &:hover {
-            color: #374151;
+            color: #0ea5e9;
           }
         }
       }
@@ -1471,6 +1483,48 @@ onUnmounted(() => {
   
   .main-content {
     padding: 12px !important;
+  }
+}
+
+/* 版权页脚样式 */
+.app-footer {
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.footer-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.copyright {
+  color: #64748b;
+  font-size: 12px;
+  letter-spacing: 0.5px;
+  font-weight: 400;
+}
+
+.copyright::before {
+  content: '©';
+  margin-right: 6px;
+  color: #0ea5e9;
+}
+
+/* 移动端版权页脚适配 */
+@media (max-width: 768px) {
+  .app-footer {
+    height: 36px !important;
+  }
+  
+  .copyright {
+    font-size: 11px;
   }
 }
 
