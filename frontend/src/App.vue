@@ -348,7 +348,7 @@
         <!-- 版权页脚 -->
         <el-footer class="app-footer" height="40px">
           <div class="footer-content">
-            <span class="copyright">© 2025 MAQuant 量化投资系统 版权所有</span>
+            <span class="copyright">2025 MAQuant 量化投资系统 版权所有</span>
           </div>
         </el-footer>
       </el-container>
