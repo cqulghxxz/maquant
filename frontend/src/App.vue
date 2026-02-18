@@ -981,6 +981,10 @@ onUnmounted(() => {
             display: flex;
             align-items: center;
             justify-content: center;
+            margin-left: auto;
+            margin-right: 20px;
+            position: relative;
+            z-index: 1;
 
             &.warning {
               background: #f59e0b;
@@ -1052,6 +1056,10 @@ onUnmounted(() => {
               display: flex;
               align-items: center;
               justify-content: center;
+              margin-left: auto;
+              margin-right: 8px;
+              position: relative;
+              z-index: 1;
 
               &.warning {
                 background: #f59e0b;
