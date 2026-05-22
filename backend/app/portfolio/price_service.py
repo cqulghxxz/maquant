@@ -29,6 +29,7 @@ class PriceService:
             '511260.XSHG': 'sh511260',  # 国泰上证国债ETF
             '513100.XSHG': 'sh513100',  # 国泰纳斯达克100ETF
             '510330.XSHG': 'sh510330',  # 工银沪深300ETF
+            '513500.XSHG': 'sh513500',  # 博时标普500ETF
         }
         
     def get_etf_price_with_change(self, symbol: str, max_retries: int = 2) -> Tuple[Optional[float], Optional[float], Optional[float]]:
@@ -104,7 +105,8 @@ class PriceService:
             '510500.XSHG': 5.5,
             '511260.XSHG': 101.5,
             '513100.XSHG': 12.8,
-            '510330.XSHG': 9.3
+            '510330.XSHG': 9.3,
+            '513500.XSHG': 5.2,  # 博时标普500ETF
         }
         base_price = base_prices.get(symbol, 10.0)
         return round(base_price * random.uniform(0.99, 1.01), 3)

@@ -24,7 +24,8 @@ def print_menu():
     print("  5. 网格策略测试")
     print("  6. 日终监控测试")
     print("  7. 微信推送测试")
-    print("  8. 运行全部测试")
+    print("  8. 价格获取测试")
+    print("  9. 运行全部测试")
     print("  0. 退出")
     print("=" * 60)
 
@@ -334,6 +335,55 @@ def test_wechat_pusher():
         print(f"\n❌ 测试失败: {e}")
         traceback.print_exc()
 
+def test_price_service():
+    """测试价格获取功能"""
+    print("\n" + "=" * 50)
+    print("        测试：价格获取")
+    print("=" * 50)
+    
+    try:
+        from app.portfolio.price_service import (
+            fetch_realtime_price_akshare, 
+            fetch_realtime_price_simulation,
+            update_realtime_prices,
+            price_service
+        )
+        from app.core.strategic_config import StrategicConfig
+        
+        # 获取战略ETF列表
+        config = StrategicConfig()
+        etf_codes = [asset.etf_code for asset in config.get_strategic_assets()]
+        
+        print("1. 测试单只ETF价格获取...")
+        print("-" * 40)
+        print(f"{'ETF代码':<15} {'当前价格':<10} {'涨跌额':<10} {'涨跌幅':<10}")
+        print("-" * 40)
+        
+        for etf_code in etf_codes:
+            price, change, percent = fetch_realtime_price_akshare(etf_code)
+            if price:
+                change_sign = "+" if change > 0 else ""
+                percent_sign = "+" if percent > 0 else ""
+                print(f"{etf_code:<15} {price:<10.3f} {change_sign}{change:<9.3f} {percent_sign}{percent:<9.2f}%")
+            else:
+                print(f"{etf_code:<15} 获取失败")
+        
+        # 测试模拟价格
+        print("\n2. 测试模拟价格获取...")
+        etf_code = '510330.XSHG'
+        price, change, percent = fetch_realtime_price_simulation(etf_code)
+        print(f"   {etf_code}: ¥{price:.3f}, 涨跌: {change:.3f}, 幅度: {percent:.2f}%")
+        
+        # 测试价格服务映射
+        print("\n3. 测试价格服务实例...")
+        print(f"   ETF映射数量: {len(price_service.etf_mapping)}")
+        
+        print("\n✅ 价格获取测试通过")
+        
+    except Exception as e:
+        print(f"\n❌ 测试失败: {e}")
+        traceback.print_exc()
+
 def run_all_tests():
     """运行全部测试"""
     print("\n" + "=" * 60)
@@ -347,6 +397,7 @@ def run_all_tests():
     test_grid_strategy()
     test_portfolio_monitor()
     test_wechat_pusher()
+    test_price_service()
     
     print("\n" + "=" * 60)
     print("          全部测试完成")
@@ -369,6 +420,8 @@ def run_test_by_option(option):
     elif option == '7':
         test_wechat_pusher()
     elif option == '8':
+        test_price_service()
+    elif option == '9':
         run_all_tests()
     else:
         print(f"❌ 无效选项: {option}")
@@ -388,7 +441,7 @@ def main():
         print_menu()
         
         try:
-            choice = input("请输入测试选项 [0-8]: ").strip()
+            choice = input("请输入测试选项 [0-9]: ").strip()
             
             if choice == '0':
                 print("\n👋 退出测试工具")
