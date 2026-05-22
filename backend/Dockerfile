@@ -1,74 +1,41 @@
-# 后端Dockerfile - Python Flask
-FROM python:3.10-slim as builder
+FROM python:3.10-slim
+
+# 替换 apt 源为清华源（加速系统包下载）
+RUN sed -i 's/deb.debian.org/mirrors.tuna.tsinghua.edu.cn/g' /etc/apt/sources.list.d/debian.sources 2>/dev/null || \
+    sed -i 's|http://deb.debian.org|http://mirrors.tuna.tsinghua.edu.cn|g' /etc/apt/sources.list
 
 WORKDIR /app
 
 # 设置时区和环境变量
 ENV TZ=Asia/Shanghai \
     PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+    DEBIAN_FRONTEND=noninteractive
 
-# 安装系统依赖
+# 安装系统依赖（tzdata 时区，gcc/g++ 编译某些包）
 RUN apt-get update && apt-get install -y \
     tzdata \
     gcc \
     g++ \
+    && ln -snf /usr/share/zoneinfo/$TZ /etc/localtime \
+    && echo $TZ > /etc/timezone \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
 
-# 配置pip使用国内镜像
+# 配置 pip 使用清华源
 RUN pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple
 
-# 复制依赖文件
+# 复制并安装 Python 依赖
 COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
-# 安装依赖（构建阶段）
-RUN pip install --user --no-cache-dir -r requirements.txt
-
-# 生产阶段
-FROM python:3.10-slim
-
-WORKDIR /app
-
-# 设置时区和环境变量
-ENV TZ=Asia/Shanghai \
-    PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PATH="/app/.local/bin:${PATH}"
-
-# 安装运行时依赖
-RUN apt-get update && apt-get install -y \
-    tzdata \
-    && rm -rf /var/lib/apt/lists/* \
-    && apt-get clean \
-    && ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
-
-# 创建非root用户
-RUN groupadd -r maquant && useradd -r -g maquant maquant
-
-# 从构建阶段复制已安装的包
-COPY --from=builder /root/.local /app/.local
-
-# 复制应用代码（从backend目录复制）
+# 复制应用代码
 COPY . .
 
-# 设置Python路径，确保backend目录在路径中
-ENV PYTHONPATH="/app:${PYTHONPATH}"
-
-# 更改文件所有权
-RUN chown -R maquant:maquant /app
-
-# 切换到非root用户
-USER maquant
+# 验证 Flask 安装
+RUN python -c "import flask; print('✓ Flask installed successfully')"
 
 # 暴露端口
 EXPOSE 5000
-
-# 健康检查
-HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-    CMD python -c "import requests; requests.get('http://localhost:5000/api/health')"
 
 # 启动命令
 CMD ["python", "main.py"]

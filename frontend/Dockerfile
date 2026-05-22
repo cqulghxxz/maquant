@@ -1,4 +1,3 @@
-# 前端开发环境Dockerfile - Vue 3 + TypeScript（带热加载）
 FROM node:18-alpine
 
 # 设置时区
@@ -8,10 +7,13 @@ ENV TZ=Asia/Shanghai
 # 设置工作目录
 WORKDIR /app
 
-# 复制package文件（利用Docker缓存层）
+# 设置 npm 国内镜像源（淘宝源）
+RUN npm config set registry https://registry.npmmirror.com
+
+# 复制package文件
 COPY package*.json ./
 
-# 安装依赖（生产+开发）
+# 安装依赖（使用国内源）
 RUN npm install
 
 # 复制源代码
