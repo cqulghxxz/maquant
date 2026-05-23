@@ -5,6 +5,7 @@
 import logging
 import time
 import random
+import threading
 from typing import Optional, Tuple, Dict, List
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -94,6 +95,7 @@ class PriceService:
 
 # 全局ETF数据缓存
 _global_etf_cache = {'data': None, 'timestamp': None}
+_cache_lock = threading.Lock()  # 缓存更新锁
 
 
 def _fetch_all_etf_data() -> Optional[pd.DataFrame]:
@@ -106,20 +108,30 @@ def _fetch_all_etf_data() -> Optional[pd.DataFrame]:
 
 
 def _get_all_etf_prices_cached(ak_code: str) -> Tuple[Optional[float], Optional[float], Optional[float]]:
-    """从全局缓存获取单个ETF价格"""
+    """从全局缓存获取单个ETF价格（线程安全）"""
     global _global_etf_cache
-    current_time = datetime.now()
     
-    # 检查缓存
+    # 第一次检查缓存（不加锁，快速路径）
+    current_time = datetime.now()
     if (_global_etf_cache['data'] is not None and
         _global_etf_cache['timestamp'] is not None and
         (current_time - _global_etf_cache['timestamp']).total_seconds() < PriceService.ETF_CACHE_DURATION):
         etf_data = _global_etf_cache['data']
     else:
-        etf_data = _fetch_all_etf_data()
-        if etf_data is not None:
-            _global_etf_cache['data'] = etf_data
-            _global_etf_cache['timestamp'] = current_time
+        # 缓存不存在或已过期，需要更新
+        with _cache_lock:
+            # 双重检查：获取锁后再次检查缓存（其他线程可能已更新）
+            if (_global_etf_cache['data'] is not None and
+                _global_etf_cache['timestamp'] is not None and
+                (datetime.now() - _global_etf_cache['timestamp']).total_seconds() < PriceService.ETF_CACHE_DURATION):
+                etf_data = _global_etf_cache['data']
+            else:
+                # 缓存确实过期，重新获取
+                logger.info("缓存过期，重新获取ETF数据...")
+                etf_data = _fetch_all_etf_data()
+                if etf_data is not None:
+                    _global_etf_cache['data'] = etf_data
+                    _global_etf_cache['timestamp'] = datetime.now()
     
     # 查找目标ETF
     if etf_data is not None and not etf_data.empty:
