@@ -249,7 +249,7 @@ def push_wechat():
 @api.route('/check/database', methods=['GET'])
 def api_check_database():
     """数据库检查 API"""
-    from app.api import check_database
+    from app.checkers import check_database
     result = check_database()
     return jsonify(result)
 
@@ -257,7 +257,7 @@ def api_check_database():
 @api.route('/check/price', methods=['GET'])
 def api_check_price():
     """价格服务检查 API"""
-    from app.api import check_price
+    from app.checkers import check_price
     result = check_price()
     return jsonify(result)
 
@@ -265,7 +265,7 @@ def api_check_price():
 @api.route('/check/strategic', methods=['GET'])
 def api_get_strategic():
     """战略配置 API"""
-    from app.api import get_strategic
+    from app.checkers import get_strategic
     result = get_strategic()
     return jsonify(result)
 
@@ -273,7 +273,7 @@ def api_get_strategic():
 @api.route('/check/risk', methods=['GET'])
 def api_check_risk():
     """风险管理检查 API"""
-    from app.api import check_risk
+    from app.checkers import check_risk
     result = check_risk()
     return jsonify(result)
 
@@ -281,7 +281,7 @@ def api_check_risk():
 @api.route('/check/rebalancing', methods=['GET'])
 def api_check_rebalancing():
     """再平衡检查 API"""
-    from app.api import check_rebalancing
+    from app.checkers import check_rebalancing
     result = check_rebalancing()
     return jsonify(result)
 
@@ -289,7 +289,7 @@ def api_check_rebalancing():
 @api.route('/check/signal', methods=['GET'])
 def api_check_signal():
     """信号引擎检查 API"""
-    from app.api import check_signal
+    from app.checkers import check_signal
     result = check_signal()
     return jsonify(result)
 
@@ -297,7 +297,7 @@ def api_check_signal():
 @api.route('/check/grid', methods=['GET'])
 def api_check_grid():
     """网格策略检查 API"""
-    from app.api import check_grid
+    from app.checkers import check_grid
     result = check_grid()
     return jsonify(result)
 
@@ -305,7 +305,7 @@ def api_check_grid():
 @api.route('/check/wechat', methods=['GET'])
 def api_check_wechat():
     """微信推送检查 API"""
-    from app.api import check_wechat
+    from app.checkers import check_wechat
     result = check_wechat()
     return jsonify(result)
 
@@ -313,7 +313,7 @@ def api_check_wechat():
 @api.route('/check/monitor', methods=['GET'])
 def api_check_monitor():
     """日终监控检查 API"""
-    from app.api import check_monitor
+    from app.checkers import check_monitor
     result = check_monitor()
     return jsonify(result)
 
@@ -321,7 +321,7 @@ def api_check_monitor():
 @api.route('/check/frontend', methods=['GET'])
 def api_get_frontend():
     """前端页面 API"""
-    from app.api import get_frontend
+    from app.checkers import get_frontend
     result = get_frontend()
     return jsonify(result)
 
@@ -329,7 +329,7 @@ def api_get_frontend():
 @api.route('/check/conflict', methods=['GET'])
 def api_check_conflict():
     """信号冲突处理检查 API"""
-    from app.api import check_conflict
+    from app.checkers import check_conflict
     result = check_conflict()
     return jsonify(result)
 
@@ -337,7 +337,7 @@ def api_check_conflict():
 @api.route('/check/performance', methods=['GET'])
 def api_check_performance():
     """性能检查 API"""
-    from app.api import check_performance
+    from app.checkers import check_performance
     result = check_performance()
     return jsonify(result)
 
@@ -345,7 +345,7 @@ def api_check_performance():
 @api.route('/check/all', methods=['GET'])
 def api_check_all():
     """运行所有检查 API"""
-    from app.api import (
+    from app.checkers import (
         check_database, check_price, get_strategic, check_risk, check_rebalancing,
         check_signal, check_grid, check_wechat, check_monitor, get_frontend,
         check_conflict, check_performance

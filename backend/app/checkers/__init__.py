@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-MAQuant API 模块
+MAQuant 检查器模块
 
-提供 Flask API 端点和 CLI 命令的业务逻辑实现。
+提供数据库、业务逻辑等检查功能，可用于 CLI 和 API。
 """
 
 from .database import check_database
