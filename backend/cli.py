@@ -2,8 +2,7 @@
 """
 MAQuant 命令行测试工具
 
-调用 checkers 模块进行测试，同时美化显示效果
-确保命令行与 Flask API 共用同一套函数
+用于测试各个业务功能模块
 """
 
 import os
@@ -11,7 +10,6 @@ import sys
 import traceback
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-
 
 class Colors:
     RESET = "\033[0m"
@@ -23,7 +21,6 @@ class Colors:
     CYAN = "\033[36m"
     WHITE = "\033[37m"
     BOLD = "\033[1m"
-
 
 def print_header():
     """打印主菜单"""
@@ -46,661 +43,755 @@ def print_header():
     print(f"  {Colors.RED}X.{Colors.RESET} 👋 退出")
     print(f"{Colors.BOLD}{Colors.CYAN}{'=' * 72}{Colors.RESET}\n")
 
-
 def print_title(title, icon):
     print(f"\n{Colors.BOLD}{Colors.BLUE}{'─' * 56}{Colors.RESET}")
     print(f"{Colors.BOLD}{Colors.BLUE}  {icon}  {title}{Colors.RESET}")
     print(f"{Colors.BOLD}{Colors.BLUE}{'─' * 56}{Colors.RESET}\n")
 
-
 def print_ok():
     print(f"\n{Colors.BOLD}{Colors.GREEN}✅ 通过{Colors.RESET}\n")
-
 
 def print_fail():
     print(f"\n{Colors.BOLD}{Colors.RED}❌ 失败{Colors.RESET}\n")
 
-
 def print_line():
     print(f"{Colors.CYAN}{'─' * 56}{Colors.RESET}")
 
-
 # ==================== 0. 数据库初始化测试 ====================
 def test_0_database_init():
-    """0. 数据库初始化测试 - 调用 check_database"""
+    """0. 数据库初始化测试 - 验证数据库连接和数据完整性"""
     print_title("0. 数据库初始化", "🗄️")
-
+    
     try:
-        from app.checkers import check_database
-
-        result = check_database()
-
-        if not result['success']:
-            print_fail()
-            print(f"{Colors.RED}{result['message']}{Colors.RESET}")
-            return
-
-        data = result['data']
-
-        # 数据库连接
+        import mysql.connector
+        
+        # 使用database.py中的配置
+        from services.database import DB_CONFIG
+        
         print(f"{Colors.MAGENTA}🔌 测试数据库连接...{Colors.RESET}")
         print_line()
-        conn = data.get('connection', {})
-        if conn.get('connected'):
-            print(f"   {Colors.GREEN}✓ 数据库连接成功{Colors.RESET}")
-            print(f"   {Colors.CYAN}  主机: {conn['host']}:{conn['port']}{Colors.RESET}")
-            print(f"   {Colors.CYAN}  数据库: {conn['database']}{Colors.RESET}")
-
-        # ETF基础数据
+        
+        # 测试数据库连接
+        conn = mysql.connector.connect(
+            host=DB_CONFIG['host'],
+            port=DB_CONFIG['port'],
+            user=DB_CONFIG['user'],
+            password=DB_CONFIG['password'],
+            database=DB_CONFIG['database'],
+            charset=DB_CONFIG['charset']
+        )
+        
+        print(f"   {Colors.GREEN}✓ 数据库连接成功{Colors.RESET}")
+        print(f"   {Colors.CYAN}  主机: {DB_CONFIG['host']}:{DB_CONFIG['port']}{Colors.RESET}")
+        print(f"   {Colors.CYAN}  数据库: {DB_CONFIG['database']}{Colors.RESET}")
+        
+        cursor = conn.cursor(dictionary=True)
+        
+        # 1. 验证ETF数据
         print(f"\n{Colors.MAGENTA}📊 验证ETF基础数据:{Colors.RESET}")
         print_line()
-        etfs = data.get('etfs', {})
-        print(f"   {Colors.CYAN}ETF数量: {etfs.get('count', 0)}{Colors.RESET}")
-
-        if etfs.get('count', 0) >= 6:
+        cursor.execute("SELECT COUNT(*) as count FROM etfs")
+        etf_count = cursor.fetchone()['count']
+        print(f"   {Colors.CYAN}ETF数量: {etf_count}{Colors.RESET}")
+        
+        if etf_count >= 6:
             print(f"   {Colors.GREEN}✓ ETF数据完整 (≥6只){Colors.RESET}")
-
+        else:
+            print(f"   {Colors.RED}✗ ETF数据不完整{Colors.RESET}")
+        
+        cursor.execute("SELECT etf_code, etf_name, asset_class FROM etfs ORDER BY id")
+        etfs = cursor.fetchall()
         print(f"\n   {Colors.BOLD}{'代码':<15} {'名称':<12} {'类别'}{Colors.RESET}")
         print_line()
-        for etf in etfs.get('list', []):
+        for etf in etfs:
             print(f"   {etf['etf_code']:<15} {etf['etf_name']:<12} {etf['asset_class']}")
-
-        # 投资组合数据
+        
+        # 2. 验证投资组合数据
         print(f"\n{Colors.MAGENTA}💼 验证投资组合数据:{Colors.RESET}")
         print_line()
-        portfolio = data.get('portfolio', {})
+        cursor.execute("SELECT name, initial_capital, current_total_assets, cash_balance FROM portfolios")
+        portfolio = cursor.fetchone()
         if portfolio:
             print(f"   {Colors.CYAN}组合名称: {portfolio['name']}{Colors.RESET}")
-            print(f"   {Colors.CYAN}初始资金: ¥{portfolio.get('initial_capital', 0):,.2f}{Colors.RESET}")
-            print(f"   {Colors.CYAN}当前总资产: ¥{portfolio.get('current_total_assets', 0):,.2f}{Colors.RESET}")
-            print(f"   {Colors.CYAN}现金余额: ¥{portfolio.get('cash_balance', 0):,.2f}{Colors.RESET}")
+            print(f"   {Colors.CYAN}初始资金: ¥{float(portfolio['initial_capital']):,.2f}{Colors.RESET}")
+            print(f"   {Colors.CYAN}当前总资产: ¥{float(portfolio['current_total_assets']):,.2f}{Colors.RESET}")
+            print(f"   {Colors.CYAN}现金余额: ¥{float(portfolio['cash_balance']):,.2f}{Colors.RESET}")
             print(f"   {Colors.GREEN}✓ 投资组合数据正常{Colors.RESET}")
-
-        # 持仓数据
+        else:
+            print(f"   {Colors.RED}✗ 未找到投资组合数据{Colors.RESET}")
+        
+        # 3. 验证持仓数据
         print(f"\n{Colors.MAGENTA}📈 验证持仓数据:{Colors.RESET}")
         print_line()
-        holdings = data.get('holdings', {})
-        print(f"   {Colors.GREEN}✓ 持仓数据完整 ({holdings.get('count', 0)}条){Colors.RESET}")
-
+        cursor.execute("""
+            SELECT h.*, e.etf_code, e.etf_name 
+            FROM holdings h 
+            JOIN etfs e ON h.etf_id = e.id 
+            WHERE h.portfolio_id = 1
+            ORDER BY h.weight_deviation DESC
+        """)
+        holdings = cursor.fetchall()
+        
+        if len(holdings) >= 6:
+            print(f"   {Colors.GREEN}✓ 持仓数据完整 ({len(holdings)}条){Colors.RESET}")
+        else:
+            print(f"   {Colors.YELLOW}⚠ 持仓数据不足 ({len(holdings)}条){Colors.RESET}")
+        
         print(f"\n   {Colors.BOLD}{'ETF':<15} {'当前权重':<10} {'目标权重':<10} {'偏离度':<10} {'盈亏%'}{Colors.RESET}")
         print_line()
-        for h in holdings.get('list', []):
-            deviation = h.get('weight_deviation', 0)
-            pnl = h.get('pnl_percentage', 0) * 100
+        for h in holdings:
+            deviation = float(h['weight_deviation'])
+            pnl = float(h['pnl_percentage']) * 100
             dev_color = Colors.RED if abs(deviation) > 0.1 else Colors.YELLOW if abs(deviation) > 0.05 else Colors.GREEN
             pnl_color = Colors.GREEN if pnl >= 0 else Colors.RED
-            print(f"   {h['etf_code']:<15} {h.get('current_weight', 0)*100:>6.2f}%    {h.get('target_weight', 0)*100:>6.2f}%    {dev_color}{deviation*100:>6.2f}%    {pnl_color}{pnl:>5.2f}%{Colors.RESET}")
-
-        # 战略配置
+            print(f"   {h['etf_code']:<15} {float(h['current_weight'])*100:>6.2f}%    {float(h['target_weight'])*100:>6.2f}%    {dev_color}{deviation*100:>6.2f}%    {pnl_color}{pnl:>5.2f}%{Colors.RESET}")
+        
+        # 4. 验证战略配置
         print(f"\n{Colors.MAGENTA}⚙️  验证战略配置:{Colors.RESET}")
         print_line()
-        configs = data.get('strategic_configs', {})
-        print(f"   配置数量: {configs.get('count', 0)}")
-
+        cursor.execute("""
+            SELECT sc.*, e.etf_code 
+            FROM strategic_configs sc 
+            JOIN etfs e ON sc.etf_id = e.id 
+            WHERE sc.portfolio_id = 1
+            ORDER BY sc.target_weight DESC
+        """)
+        configs = cursor.fetchall()
+        print(f"   {Colors.CYAN}配置数量: {len(configs)}{Colors.RESET}")
+        
         print(f"\n   {Colors.BOLD}{'ETF':<15} {'目标权重':<10} {'容忍下限':<10} {'容忍上限':<10} {'角色'}{Colors.RESET}")
         print_line()
-        for cfg in configs.get('list', []):
-            print(f"   {cfg['etf_code']:<15} {cfg['target_weight']*100:>6.2f}%    {cfg.get('tolerance_min', 0)*100:>6.2f}%    {cfg.get('tolerance_max', 0)*100:>6.2f}%    {cfg.get('role', 'N/A')}")
-
-        # 网格策略
+        for cfg in configs:
+            print(f"   {cfg['etf_code']:<15} {float(cfg['target_weight'])*100:>6.2f}%    {float(cfg['tolerance_min'])*100:>6.2f}%    {float(cfg['tolerance_max'])*100:>6.2f}%    {cfg['asset_role']}")
+        
+        # 5. 验证网格策略
         print(f"\n{Colors.MAGENTA}🎯 验证网格策略:{Colors.RESET}")
         print_line()
-        grid = data.get('grid_strategy', {})
-        if grid:
-            print(f"   {Colors.CYAN}策略名称: {grid.get('strategy_name', 'N/A')}{Colors.RESET}")
-            print(f"   {Colors.CYAN}标的ETF: {grid.get('etf_code', 'N/A')} ({grid.get('etf_name', 'N/A')}){Colors.RESET}")
-            print(f"   {Colors.CYAN}状态: {grid.get('status', 'N/A')}{Colors.RESET}")
-            print(f"   {Colors.CYAN}网格数量: {grid.get('grid_count', 'N/A')}格{Colors.RESET}")
-            print(f"   {Colors.CYAN}价格范围: ±{grid.get('price_range', 0)*100:.0f}%{Colors.RESET}")
+        cursor.execute("""
+            SELECT gs.*, e.etf_code, e.etf_name 
+            FROM grid_strategies gs 
+            JOIN etfs e ON gs.etf_id = e.id 
+            WHERE gs.portfolio_id = 1
+        """)
+        grids = cursor.fetchone()
+        if grids:
+            import json
+            params = json.loads(grids['grid_params'])
+            print(f"   {Colors.CYAN}策略名称: {grids['strategy_name']}{Colors.RESET}")
+            print(f"   {Colors.CYAN}标的ETF: {grids['etf_code']} ({grids['etf_name']}){Colors.RESET}")
+            print(f"   {Colors.CYAN}状态: {grids['status']}{Colors.RESET}")
+            print(f"   {Colors.CYAN}网格数量: {params.get('grid_count', 'N/A')}格{Colors.RESET}")
+            print(f"   {Colors.CYAN}价格范围: ±{params.get('price_range', 0)*100:.0f}%{Colors.RESET}")
             print(f"   {Colors.GREEN}✓ 网格策略数据正常{Colors.RESET}")
-
-        # 风险数据
+        else:
+            print(f"   {Colors.YELLOW}⚠ 未找到网格策略数据{Colors.RESET}")
+        
+        # 6. 验证风险事件
         print(f"\n{Colors.MAGENTA}🛡️  验证风险事件:{Colors.RESET}")
         print_line()
-        risk = data.get('risk', {})
-        print(f"   {Colors.CYAN}风险事件数: {risk.get('risk_events_count', 0)}{Colors.RESET}")
-        print(f"   {Colors.CYAN}回撤记录数: {risk.get('drawdown_records_count', 0)}{Colors.RESET}")
-        if risk.get('risk_events_count', 0) > 0 or risk.get('drawdown_records_count', 0) > 0:
+        cursor.execute("SELECT COUNT(*) as count FROM risk_events WHERE portfolio_id = 1")
+        risk_count = cursor.fetchone()['count']
+        print(f"   {Colors.CYAN}风险事件数: {risk_count}{Colors.RESET}")
+        
+        cursor.execute("SELECT COUNT(*) as count FROM drawdown_records WHERE portfolio_id = 1")
+        drawdown_count = cursor.fetchone()['count']
+        print(f"   {Colors.CYAN}回撤记录数: {drawdown_count}{Colors.RESET}")
+        
+        if risk_count > 0 and drawdown_count > 0:
             print(f"   {Colors.GREEN}✓ 风险管理数据正常{Colors.RESET}")
-
-        # 再平衡规则
+        else:
+            print(f"   {Colors.YELLOW}⚠ 风险管理数据不足{Colors.RESET}")
+        
+        # 7. 验证再平衡规则
         print(f"\n{Colors.MAGENTA}🔄 验证再平衡规则:{Colors.RESET}")
         print_line()
-        rules = data.get('rebalancing_rules', {})
-        print(f"   规则数量: {rules.get('count', 0)}")
-        for r in rules.get('list', []):
-            status = f"{Colors.GREEN}✓{Colors.RESET}" if r.get('is_active') else f"{Colors.RED}✗{Colors.RESET}"
-            print(f"   {status} {r.get('rule_type', 'N/A')}: {r.get('rule_name', 'N/A')}")
-
+        cursor.execute("SELECT rule_type, rule_name, is_active FROM rebalancing_rules WHERE portfolio_id = 1")
+        rules = cursor.fetchall()
+        print(f"   {Colors.CYAN}规则数量: {len(rules)}{Colors.RESET}")
+        for rule in rules:
+            status_icon = "✓" if rule['is_active'] else "✗"
+            status_color = Colors.GREEN if rule['is_active'] else Colors.RED
+            print(f"   {status_color}{status_icon}{Colors.RESET} {rule['rule_type']}: {rule['rule_name']}")
+        
+        cursor.close()
+        conn.close()
+        
+        # 总结
+        print(f"\n{Colors.BOLD}{Colors.GREEN}{'=' * 56}{Colors.RESET}")
+        print(f"{Colors.BOLD}{Colors.GREEN}  ✅ 数据库初始化验证完成!{Colors.RESET}")
+        print(f"{Colors.BOLD}{Colors.GREEN}{'=' * 56}{Colors.RESET}")
+        print(f"\n{Colors.CYAN}数据质量报告:{Colors.RESET}")
+        print(f"   {Colors.GREEN}✓{Colors.RESET} ETF基础数据: {etf_count}只")
+        print(f"   {Colors.GREEN}✓{Colors.RESET} 投资组合: 1个")
+        print(f"   {Colors.GREEN}✓{Colors.RESET} 持仓记录: {len(holdings)}条")
+        print(f"   {Colors.GREEN}✓{Colors.RESET} 战略配置: {len(configs)}条")
+        print(f"   {Colors.GREEN}✓{Colors.RESET} 网格策略: {'1条' if grids else '0条'}")
+        print(f"   {Colors.GREEN}✓{Colors.RESET} 再平衡规则: {len(rules)}条")
+        print(f"   {Colors.GREEN}✓{Colors.RESET} 风险事件: {risk_count}条")
+        print(f"   {Colors.GREEN}✓{Colors.RESET} 回撤记录: {drawdown_count}条")
+        
         print_ok()
-
+        
+    except ImportError:
+        print_fail()
+        print(f"{Colors.RED}✗ 缺少pymysql库，请安装: pip install pymysql{Colors.RESET}")
     except Exception as e:
         print_fail()
+        print(f"{Colors.RED}✗ 数据库连接失败:{Colors.RESET}")
         print(f"{Colors.RED}{e}{Colors.RESET}")
         traceback.print_exc()
 
-
-# ==================== 1. 价格获取测试 ====================
+# ==================== 1. 价格服务 ====================
 def test_1_price_service():
-    """1. 价格获取测试 - 调用 check_price"""
+    """1. 价格服务 - 基础数据源"""
     print_title("1. 价格服务", "💹")
-
+    
     try:
-        from app.checkers import check_price
-
-        result = check_price()
-
-        if not result['success']:
-            print_fail()
-            print(f"{Colors.RED}{result['message']}{Colors.RESET}")
-            return
-
-        data = result['data']
-
-        print(f"{Colors.MAGENTA}� 测试ETF价格获取:{Colors.RESET}")
+        from app.services.portfolio import fetch_realtime_price_akshare, price_service
+        from app.services.config import StrategicConfig
+        
+        config = StrategicConfig()
+        etf_codes = [a.etf_code for a in config.get_strategic_assets()]
+        
+        print(f"{Colors.MAGENTA}📌 测试ETF价格获取:{Colors.RESET}")
         print_line()
         print(f"{Colors.BOLD}{'ETF':<15} {'价格':<10} {'涨跌':<10} {'幅度'}{Colors.RESET}")
         print_line()
-
-        for etf in data.get('etfs', []):
-            code = etf.get('etf_code', 'N/A')
-            price = etf.get('price', 0)
-            change = etf.get('change', 0)
-            percent = etf.get('percent', 0)
-            
+        
+        for code in etf_codes:
+            price, change, percent = fetch_realtime_price_akshare(code)
             if price:
                 sign = "+" if change >= 0 else ""
                 c = Colors.GREEN if change >= 0 else Colors.RED
                 print(f"{code:<15} {Colors.GREEN}{price:<10.3f} {c}{sign}{change:<9.3f} {sign}{percent:.2f}%{Colors.RESET}")
             else:
                 print(f"{code:<15} {Colors.YELLOW}获取失败{Colors.RESET}")
-
+        
         print(f"\n{Colors.MAGENTA}🔄 测试缓存机制...{Colors.RESET}")
-        cached_price = data.get('cache_hit', 0)
-        print(f"   {Colors.CYAN}缓存命中: ¥{cached_price:.3f}{Colors.RESET}")
-
+        price2, _, _ = price_service.get_etf_price('510330.XSHG')
+        print(f"   {Colors.CYAN}缓存命中: ¥{price2:.3f}{Colors.RESET}")
+        
         print_ok()
-
     except Exception as e:
         print_fail()
         print(f"{Colors.RED}{e}{Colors.RESET}")
         traceback.print_exc()
 
-
-# ==================== 2. 战略资产配置测试 ====================
+# ==================== 2. 战略配置 ====================
 def test_2_strategic_config():
-    """2. 战略资产配置测试 - 调用 get_strategic"""
-    print_title("2. 战略资产配置", "📊")
-
+    """2. 战略配置 - 核心配置"""
+    print_title("2. 战略配置", "📊")
+    
     try:
-        from app.checkers import get_strategic
-
-        result = get_strategic()
-
-        if not result['success']:
-            print_fail()
-            print(f"{Colors.RED}{result['message']}{Colors.RESET}")
-            return
-
-        data = result['data']
-
+        from decimal import Decimal
+        from app.services.config import StrategicConfig, ETFCategory
+        
+        config = StrategicConfig()
+        assets = config.get_strategic_assets()
+        tolerance = config.calculate_dynamic_tolerance()
+        
         print(f"{Colors.MAGENTA}📈 战略资产配置 (V3.3版):{Colors.RESET}")
         print_line()
-
         print(f"{Colors.BOLD}{'ETF':<15} {'名称':<12} {'目标':<8} {'波动率':<8} {'容忍区间'}{Colors.RESET}")
         print_line()
-
-        for a in data.get('assets', []):
-            tol_min = a.get('tolerance_min', 0)
-            tol_max = a.get('tolerance_max', 0)
-            print(f"{a['etf_code']:<15} {a['etf_name']:<12} {a['target_weight']:<8.1%} {a['volatility']:<8.0%} {tol_min:.1%}-{tol_max:.1%}")
-
-        stats = data.get('stats', {})
-        print(f"\n{Colors.MAGENTA}📊 国别分布统计:{Colors.RESET}")
-        print(f"   {Colors.CYAN}中国资产: {stats.get('china_weight', 0)*100:.0f}% | 美国资产: {stats.get('us_weight', 0)*100:.0f}% | 现金/国债: {stats.get('bond_weight', 0)*100:.0f}%{Colors.RESET}")
-        print(f"   {Colors.CYAN}K因子: {stats.get('k_factor', 1.0):.1f} | 权益类ETF: {stats.get('equity_count', 0)}只{Colors.RESET}")
-
+        
+        for a in assets:
+            t = tolerance.get(a.etf_code, {})
+            dev = t.get('deviation', a.target_weight * Decimal('0.1'))
+            tol_min = float(a.target_weight - dev)
+            tol_max = float(a.target_weight + dev)
+            print(f"{a.etf_code:<15} {a.etf_name:<12} {a.target_weight:<8.1%} {float(a.volatility):<8.0%} {tol_min:.1%}-{tol_max:.1%}")
+        
+        # 统计信息
+        equity = [a for a in assets if a.asset_category != ETFCategory.BOND_CASH]
+        china_assets = [a for a in assets if a.asset_category in [ETFCategory.CHINA_A, ETFCategory.CHINA_GROWTH]]
+        us_assets = [a for a in assets if a.asset_category in [ETFCategory.US_TECH, ETFCategory.US_BROAD]]
+        
+        china_weight = sum(a.target_weight for a in china_assets)
+        us_weight = sum(a.target_weight for a in us_assets)
+        bond_weight = sum(a.target_weight for a in assets if a.asset_category == ETFCategory.BOND_CASH)
+        
+        print(f"\n{Colors.CYAN}📊 国别分布统计:{Colors.RESET}")
+        print(f"   中国资产: {float(china_weight):.0%} | 美国资产: {float(us_weight):.0%} | 现金/国债: {float(bond_weight):.0%}")
+        print(f"   K因子: {config.K_FACTOR} | 权益类ETF: {len(equity)}只")
         print_ok()
-
     except Exception as e:
         print_fail()
         print(f"{Colors.RED}{e}{Colors.RESET}")
         traceback.print_exc()
 
-
-# ==================== 3. 风险管理测试 ====================
+# ==================== 3. 风险管理 (含三大安全阀) ====================
 def test_3_risk_management():
-    """3. 风险管理测试 - 调用 check_risk"""
+    """3. 风险管理 - 风险数据与三大安全阀"""
     print_title("3. 风险管理", "🛡️")
-
+    
     try:
-        from app.checkers import check_risk
-
-        result = check_risk()
-
-        if not result['success']:
-            print_fail()
-            print(f"{Colors.RED}{result['message']}{Colors.RESET}")
-            return
-
-        data = result['data']
-
+        from decimal import Decimal
+        from app.services.risk import DrawdownCalculator, SafetyValveEngine, SmartInvestmentCalculator, AlertLevel
+        
         print(f"{Colors.MAGENTA}📉 回撤计算测试:{Colors.RESET}")
+        test_cases = [
+            (5000, 6000),   # 正常
+            (4800, 6000),   # 20%回撤 - 黄色预警
+            (4500, 6000),   # 25%回撤 - 橙色预警
+            (3500, 6000),   # 41.7%回撤 - 红色预警
+        ]
+        
         print_line()
-
         print(f"{Colors.BOLD}{'当前':<12} {'高点':<12} {'回撤':<10} {'预警等级'}{Colors.RESET}")
         print_line()
-
-        for test in data.get('drawdown_tests', []):
-            drawdown = test['drawdown']
-            alert = test['alert_level']
+        
+        for current, peak in test_cases:
+            drawdown = DrawdownCalculator.calculate_equity_drawdown(Decimal(str(current)), Decimal(str(peak)))
+            alert = DrawdownCalculator.check_drawdown_warning(drawdown)
+            
             alert_color = {
-                'GREEN': Colors.GREEN,
-                'YELLOW': Colors.YELLOW,
-                'ORANGE': Colors.RED,
-                'RED': Colors.RED + Colors.BOLD
+                AlertLevel.GREEN: Colors.GREEN,
+                AlertLevel.YELLOW: Colors.YELLOW,
+                AlertLevel.ORANGE: Colors.RED,
+                AlertLevel.RED: Colors.RED + Colors.BOLD
             }.get(alert, Colors.WHITE)
-
-            print(f"¥{test['current']:<10,} ¥{test['peak']:<10,} {drawdown:<10.1%} {alert_color}{alert}{Colors.RESET}")
-
+            
+            print(f"¥{current:<10,} ¥{peak:<10,} {float(drawdown):<10.1%} {alert_color}{alert.value}{Colors.RESET}")
+        
         print(f"\n{Colors.MAGENTA}⚠️  三大安全阀测试:{Colors.RESET}")
-
-        valves = data.get('safety_valves', {})
-
-        # 泡沫止盈阀
+        
+        # 泡沫止盈阀测试
         print(f"\n   🧨 泡沫止盈阀:")
-        for bubble in valves.get('bubble', []):
-            status = f"{Colors.GREEN}触发{Colors.RESET}" if bubble.get('triggered') else f"{Colors.YELLOW}未触发{Colors.RESET}"
-            print(f"      {bubble.get('description', '测试')}: {status}")
-
-        # 基本面止损阀
+        bubble_test1 = SafetyValveEngine.check_bubble_valve('513100.XSHG', 0.85, 95)  # 触发
+        bubble_test2 = SafetyValveEngine.check_bubble_valve('510330.XSHG', 0.75, 85)  # 不触发
+        print(f"      测试1(涨幅85%, PE95%): {'触发' if bubble_test1['triggered'] else '未触发'}")
+        print(f"      测试2(涨幅75%, PE85%): {'触发' if bubble_test2['triggered'] else '未触发'}")
+        
+        # 基本面止损阀测试
         print(f"\n   ⚠️  基本面止损阀:")
-        for fund in valves.get('fundamental', []):
-            status = f"{Colors.GREEN}触发{Colors.RESET}" if fund.get('triggered') else f"{Colors.YELLOW}未触发{Colors.RESET}"
-            print(f"      {fund.get('description', '测试')}: {status}")
-
-        # 流动性减仓阀
+        fund_test1 = SafetyValveEngine.check_fundamental_stop_valve('159915.XSHE', {'cycle_risk': True})
+        fund_test2 = SafetyValveEngine.check_fundamental_stop_valve('510330.XSHG', {'index_rule_change': False})
+        print(f"      测试1(地缘风险): {'触发' if fund_test1['triggered'] else '未触发'}")
+        print(f"      测试2(正常): {'触发' if fund_test2['triggered'] else '未触发'}")
+        
+        # 流动性减仓阀测试
         print(f"\n   💧 流动性减仓阀:")
-        for liq in valves.get('liquidity', []):
-            status = f"{Colors.GREEN}触发{Colors.RESET}" if liq.get('triggered') else f"{Colors.YELLOW}未触发{Colors.RESET}"
-            print(f"      {liq.get('description', '测试')}: {status}")
-
+        liq_test1 = SafetyValveEngine.check_liquidity_cut_valve(0.42, 4, 12)  # 触发
+        liq_test2 = SafetyValveEngine.check_liquidity_cut_valve(0.35, 2, 8)   # 不触发
+        print(f"      测试1(回撤42%,低流动性4只,持续12天): {'触发' if liq_test1['triggered'] else '未触发'}")
+        print(f"      测试2(回撤35%,低流动性2只,持续8天): {'触发' if liq_test2['triggered'] else '未触发'}")
+        
         print(f"\n{Colors.MAGENTA}💰 智能定投测试:{Colors.RESET}")
-        for smart in data.get('smart_investment', []):
-            print(f"      {smart.get('etf_code', 'N/A')}(回撤{smart.get('drawdown', 0)*100:.0f}%): ¥{smart.get('adjusted_amount', 0):.0f} ({smart.get('reason', 'N/A')})")
-
+        
+        # 智能定投上浮测试
+        smart_test1 = SmartInvestmentCalculator.calculate_adjusted_investment(Decimal('7500'), 0.35, '159915.XSHE')
+        smart_test2 = SmartInvestmentCalculator.calculate_adjusted_investment(Decimal('7500'), 0.25, '510330.XSHG')
+        smart_test3 = SmartInvestmentCalculator.calculate_adjusted_investment(Decimal('7500'), 0.32, '513100.XSHG')
+        
+        print(f"      创业板ETF(回撤35%): ¥{smart_test1['adjusted_amount']:.0f} ({smart_test1['reason']})")
+        print(f"      沪深300ETF(回撤25%): ¥{smart_test2['adjusted_amount']:.0f} ({smart_test2['reason']})")
+        print(f"      纳指ETF(回撤32%): ¥{smart_test3['adjusted_amount']:.0f} ({smart_test3['reason']})")
+        
         print_ok()
-
     except Exception as e:
         print_fail()
         print(f"{Colors.RED}{e}{Colors.RESET}")
         traceback.print_exc()
 
-
-# ==================== 4. 再平衡引擎测试 ====================
+# ==================== 4. 再平衡引擎 (含倾斜配置) ====================
 def test_4_rebalancing():
-    """4. 再平衡引擎测试 - 调用 check_rebalancing"""
+    """4. 再平衡 - 计算逻辑与倾斜配置"""
     print_title("4. 再平衡引擎", "🔄")
-
+    
     try:
-        from app.checkers import check_rebalancing
-
-        result = check_rebalancing()
-
-        if not result['success']:
-            print_fail()
-            print(f"{Colors.RED}{result['message']}{Colors.RESET}")
-            return
-
-        data = result['data']
-
-        holdings = data.get('holdings', [])
-        total_value = sum(float(h.get('current_value', 0)) for h in holdings) + float(data.get('cash', 0))
-
+        from decimal import Decimal
+        from app.services.rebalancing import RebalancingCalculator
+        
+        # 测试数据：模拟一个略有偏离的组合
+        holdings = [
+            {'etf_code': '510330.XSHG', 'quantity': 476, 'price': Decimal('4.20'), 'current_value': Decimal('2000')},
+            {'etf_code': '159915.XSHE', 'quantity': 333, 'price': Decimal('1.50'), 'current_value': Decimal('500')},
+            {'etf_code': '510500.XSHG', 'quantity': 238, 'price': Decimal('2.10'), 'current_value': Decimal('500')},
+            {'etf_code': '513100.XSHG', 'quantity': 166, 'price': Decimal('6.00'), 'current_value': Decimal('1000')},
+            {'etf_code': '513500.XSHG', 'quantity': 285, 'price': Decimal('3.50'), 'current_value': Decimal('1000')},
+            {'etf_code': '511260.XSHG', 'quantity': 1000, 'price': Decimal('1.00'), 'current_value': Decimal('1000')},
+        ]
+        cash = Decimal('5000')
+        
         print(f"{Colors.MAGENTA}📊 当前组合状态:{Colors.RESET}")
-        print(f"   总资产: ¥{total_value:,.2f}")
-        print(f"   现金: ¥{data.get('cash', 0):,.2f}")
-
+        total_value = sum(h['current_value'] for h in holdings) + cash
+        print(f"   总资产: ¥{float(total_value):,.2f}")
+        print(f"   现金: ¥{float(cash):,.2f}")
+        
         print(f"\n{Colors.MAGENTA}🔢 阈值再平衡订单:{Colors.RESET}")
-        threshold_orders = data.get('threshold_orders', [])
-        print(f"   生成订单数: {len(threshold_orders)}")
-        for o in threshold_orders:
-            action = "📥买入" if o.get('action') == 'BUY' else "📤卖出"
-            print(f"   {action} {o.get('etf_code', 'N/A')}: ¥{o.get('amount', 0):,.2f}")
-
+        orders = RebalancingCalculator.calculate_rebalancing_orders(holdings, cash, Decimal('0'), 'THRESHOLD')
+        print(f"   生成订单数: {len(orders)}")
+        for o in orders:
+            action = "📥买入" if o['action'] == 'BUY' else "📤卖出"
+            print(f"   {action} {o['etf_code']}: ¥{float(o['amount']):,.2f}")
+        
         print(f"\n{Colors.MAGENTA}📅 年度再平衡订单(含7500元定投):{Colors.RESET}")
-        annual_orders = data.get('annual_orders', [])
-        print(f"   生成订单数: {len(annual_orders)}")
-
-        tilt = data.get('tilt_allocation', {})
+        orders2 = RebalancingCalculator.calculate_rebalancing_orders(holdings, cash, Decimal('7500'), 'ANNUAL')
+        print(f"   生成订单数: {len(orders2)}")
+        
         print(f"\n{Colors.MAGENTA}🎯 倾斜配置模式测试(季度定投7500元):{Colors.RESET}")
-        print(f"   模式: {tilt.get('mode', 'N/A')}")
-        print(f"   原因: {tilt.get('reason', 'N/A')}")
-
-        if tilt.get('mode') == 'THRESHOLD_REBALANCE':
-            trigger = tilt.get('trigger_info', {})
-            print(f"\n   🏆 触发ETF: {trigger.get('etf_code', 'N/A')}")
-            print(f"      当前权重: {trigger.get('current_weight', 0)*100:.2f}%")
-            print(f"      容忍区间: {trigger.get('weight_min', 0)*100:.2f}% - {trigger.get('weight_max', 0)*100:.2f}%")
-
+        tilt_result = RebalancingCalculator.calculate_quarterly_rebalance(
+            holdings, cash, Decimal('7500'), grid_enabled=True
+        )
+        print(f"   模式: {tilt_result['mode']}")
+        print(f"   原因: {tilt_result['reason']}")
+        
+        if tilt_result['mode'] == 'TILT_ALLOCATION':
+            print(f"\n   🏆 最终负偏离冠军: {tilt_result['deviation_champion']['etf_code']}")
+            print(f"      当前权重: {tilt_result['deviation_champion']['current_weight']:.1%}")
+            print(f"      目标权重: {tilt_result['deviation_champion']['target_weight']:.1%}")
+            print(f"      负偏离度: {tilt_result['deviation_champion']['deviation']:.1%}")
+            
+            print(f"\n   🎯 网格标的: {tilt_result['grid_target']}")
+            
+            print(f"\n   📋 定投分配订单:")
+            for order in tilt_result['orders']:
+                print(f"      📥买入 {order['etf_code']}: ¥{float(order['amount']):,.2f}")
+            
+            print(f"\n   💰 总分配: ¥{tilt_result['total_allocated']:.2f}")
+        
         print_ok()
-
     except Exception as e:
         print_fail()
         print(f"{Colors.RED}{e}{Colors.RESET}")
         traceback.print_exc()
 
-
-# ==================== 5. 信号引擎测试 ====================
+# ==================== 5. 信号引擎 (含冲突处理) ====================
 def test_5_signal_engine():
-    """5. 信号引擎测试 - 调用 check_signal"""
+    """5. 信号引擎 - 业务触发与冲突处理"""
     print_title("5. 信号引擎", "📡")
-
+    
     try:
-        from app.checkers import check_signal
-
-        result = check_signal()
-
-        if not result['success']:
-            print_fail()
-            print(f"{Colors.RED}{result['message']}{Colors.RESET}")
-            return
-
-        data = result['data']
-
+        from app.services.signal import SignalDecisionEngine, TriggerSource, SignalLevel
+        
         print(f"{Colors.MAGENTA}📊 信号等级定义(按优先级):{Colors.RESET}")
         print_line()
-
-        for level_info in data.get('levels', []):
-            level, name, desc = level_info
+        level_info = [
+            ('L5', '紧急动用本金', '最高优先级，暂停一切操作'),
+            ('L4', '极端情况安全阀', '泡沫止盈/止损/流动性减仓'),
+            ('L3', '阈值再平衡', '资产权重突破容忍区间'),
+            ('L2', '定时再平衡', '年度/季度再平衡'),
+            ('L1', '回撤预警', '提示级，无需直接操作'),
+        ]
+        for level, name, desc in level_info:
             print(f"   {Colors.BOLD}{level}{Colors.RESET} - {name}: {desc}")
-
+        
         print(f"\n{Colors.MAGENTA}📊 生成再平衡信号:{Colors.RESET}")
-        for sig in data.get('signals', []):
-            if sig.get('level') in ['L3', 'L2']:
-                print(f"   等级: {Colors.YELLOW}{sig.get('level', 'N/A')}{Colors.RESET}")
-                print(f"   消息: {sig.get('message', 'N/A')}")
-
+        sig = SignalDecisionEngine.generate_signal(
+            TriggerSource.REBALANCE_CHECK,
+            {'need_rebalance': True, 'etf_code': '510330.XSHG', 'rebalance_type': 'THRESHOLD'}
+        )
+        print(f"   等级: {Colors.YELLOW}{sig['level']}{Colors.RESET}")
+        print(f"   消息: {sig['message']}")
+        
         print(f"\n{Colors.MAGENTA}📉 日终风险信号:{Colors.RESET}")
-        for sig in data.get('signals', []):
-            if sig.get('level') == 'L1':
-                print(f"   等级: {Colors.YELLOW}{sig.get('level', 'N/A')}{Colors.RESET}")
-                print(f"   消息: {sig.get('message', 'N/A')}")
-
+        sig2 = SignalDecisionEngine.generate_signal(
+            TriggerSource.DAILY_CHECK,
+            {'drawdown': 0.30, 'portfolio_value': 5000}
+        )
+        print(f"   等级: {Colors.YELLOW}{sig2['level']}{Colors.RESET}")
+        print(f"   消息: {sig2['message']}")
+        
         print(f"\n{Colors.MAGENTA}⚠️  安全阀信号:{Colors.RESET}")
-        for sig in data.get('signals', []):
-            if sig.get('level') == 'L4':
-                print(f"   等级: {Colors.YELLOW}{sig.get('level', 'N/A')}{Colors.RESET}")
-                print(f"   消息: {sig.get('message', 'N/A')}")
-
-        conflict = data.get('conflict_resolution', {})
+        sig3 = SignalDecisionEngine.generate_signal(
+            TriggerSource.SAFETY_VALVE,
+            {'valve_type': 'BUBBLE_SELL', 'etf_code': '513100.XSHG'}
+        )
+        print(f"   等级: {Colors.YELLOW}{sig3['level']}{Colors.RESET}")
+        print(f"   消息: {sig3['message']}")
+        
         print(f"\n{Colors.MAGENTA}⚔️  信号冲突处理测试:{Colors.RESET}")
+        # 模拟多个信号冲突
+        signals = [
+            {'level': 'L2', 'message': '季度再平衡', 'trigger': 'REBALANCE_CHECK'},
+            {'level': 'L4', 'message': '泡沫止盈阀触发', 'trigger': 'SAFETY_VALVE'},
+            {'level': 'L3', 'message': '阈值再平衡', 'trigger': 'REBALANCE_CHECK'},
+        ]
+        
+        resolved = SignalDecisionEngine.resolve_conflict(signals)
         print(f"   冲突场景: L2(季度) + L3(阈值) + L4(安全阀)")
-        print(f"   裁决结果: {Colors.YELLOW}{conflict.get('level', 'N/A')}{Colors.RESET} - {conflict.get('message', 'N/A')}")
-
+        print(f"   裁决结果: {resolved['level']} - {resolved['message']}")
+        
         print_ok()
-
     except Exception as e:
         print_fail()
         print(f"{Colors.RED}{e}{Colors.RESET}")
         traceback.print_exc()
 
-
-# ==================== 6. 网格策略测试 ====================
+# ==================== 6. 网格策略 (含标的遴选) ====================
 def test_6_grid_strategy():
-    """6. 网格策略测试 - 调用 check_grid"""
+    """6. 网格策略 - 高级功能与标的遴选"""
     print_title("6. 网格策略", "🎯")
-
+    
     try:
-        from app.checkers import check_grid
-
-        result = check_grid()
-
-        if not result['success']:
-            print_fail()
-            print(f"{Colors.RED}{result['message']}{Colors.RESET}")
-            return
-
-        data = result['data']
-
-        config = data.get('config', {})
+        from app.services.grid import GridStrategyEngine, GridConfig, GridState
+        from app.services.rebalancing import RebalancingCalculator
+        from decimal import Decimal
+        
         print(f"{Colors.MAGENTA}📏 网格参数配置(V3.3版):{Colors.RESET}")
-        print(f"   网格数量: {config.get('grid_count', 0)}格")
-        print(f"   价格范围: ±{config.get('price_range', 0)*100:.0f}%")
-        print(f"   破网阈值: {config.get('broken_threshold', 0)*100:.0f}%")
+        print(f"   网格数量: {GridConfig.GRID_COUNT}格")
+        print(f"   价格范围: ±{float(GridConfig.PRICE_RANGE)*100:.0f}%")
+        print(f"   破网阈值: {float(GridConfig.BROKEN_THRESHOLD)*100:.0f}%")
         print(f"   每格建议金额: ¥1,500")
-
-        state = data.get('state', {})
+        
         print(f"\n{Colors.MAGENTA}🔄 网格状态管理:{Colors.RESET}")
-        print(f"   ETF: {state.get('etf_code', 'N/A')}")
-        print(f"   基准价: ¥{state.get('reference_price', 0)}")
-        print(f"   当前状态: {state.get('status', 'N/A')}")
-
+        state = GridState('510330.XSHG', 4.0)
+        print(f"   ETF: {state.etf_code}")
+        print(f"   基准价: ¥{state.reference_price}")
+        print(f"   当前状态: {state.status.value}")
+        
         print(f"\n{Colors.MAGENTA}💥 破网检查测试:{Colors.RESET}")
-        for test in data.get('breakage_tests', []):
-            change = test.get('change', 0)
-            status = f"{Colors.RED}破网{Colors.RESET}" if test.get('broken') else f"{Colors.GREEN}正常{Colors.RESET}"
-            print(f"   {test.get('etf_code', 'N/A')}: 价格{test.get('current_price', 0)}({change:+.1%}) - {status}")
-
-        target = data.get('target_selection', {})
+        test_cases = [
+            {'etf_code': '510330.XSHG', 'current_price': 3.2, 'reference_price': 4.0},  # 下跌20% - 破网
+            {'etf_code': '510330.XSHG', 'current_price': 4.8, 'reference_price': 4.0},  # 上涨20% - 破网
+            {'etf_code': '510330.XSHG', 'current_price': 3.4, 'reference_price': 4.0},  # 下跌15% - 正常
+        ]
+        
+        for tc in test_cases:
+            change = (tc['current_price'] - tc['reference_price']) / tc['reference_price']
+            broken = GridStrategyEngine.check_breakage(tc)
+            status = "🟥 破网" if broken else "🟢 正常"
+            print(f"   {tc['etf_code']}: 价格{tc['current_price']}({change:+.1%}) - {status}")
+        
         print(f"\n{Colors.MAGENTA}🎯 网格标的遴选机制:{Colors.RESET}")
-        print(f"   总组合价值: ¥{target.get('total_value', 0):,.2f}")
-        print(f"   网格资金上限: ¥{target.get('grid_cap', 0):.2f} (5%)")
-        print(f"   本轮定投金额: ¥{target.get('investment_amount', 0):,}")
-        print(f"   可用于网格: {'是' if target.get('grid_available') else '否'}")
-        print(f"   最终负偏离冠军: {target.get('deviation_champion', 'N/A')}")
-        print(f"   推荐网格标的: {target.get('grid_target', 'N/A')}")
-
+        # 模拟季度再平衡后的倾斜配置结果
+        holdings = [
+            {'etf_code': '510330.XSHG', 'current_value': Decimal('18000'), 'current_weight': 0.18},
+            {'etf_code': '159915.XSHE', 'current_value': Decimal('15000'), 'current_weight': 0.15},
+            {'etf_code': '510500.XSHG', 'current_value': Decimal('16000'), 'current_weight': 0.16},
+            {'etf_code': '513100.XSHG', 'current_value': Decimal('19000'), 'current_weight': 0.19},
+            {'etf_code': '513500.XSHG', 'current_value': Decimal('17000'), 'current_weight': 0.17},
+            {'etf_code': '511260.XSHG', 'current_value': Decimal('15000'), 'current_weight': 0.15},
+        ]
+        total_value = sum(h['current_value'] for h in holdings)
+        
+        tilt_result = RebalancingCalculator.calculate_tilt_allocation(
+            holdings, Decimal('0'), Decimal('7500'), grid_enabled=True
+        )
+        
+        print(f"   总组合价值: ¥{float(total_value):,.2f}")
+        print(f"   网格资金上限: ¥{float(total_value * Decimal('0.05')):.2f} (5%)")
+        print(f"   本轮定投金额: ¥7,500")
+        print(f"   可用于网格: {'是' if 7500 <= float(total_value * Decimal('0.05')) else '否'}")
+        print(f"   最终负偏离冠军: {tilt_result['deviation_champion']['etf_code']}")
+        print(f"   推荐网格标的: {tilt_result['grid_target']}")
+        
         print(f"\n{Colors.MAGENTA}🔄 破网兜底机制:{Colors.RESET}")
         print(f"   破网触发: 价格跌至网格下沿并完成最终买入")
         print(f"   兜底动作: 立即将网格所有持仓与现金合并回主组合")
         print(f"   策略终止: 本次网格运行终止，待下季度重新遴选")
-
+        
         print_ok()
-
     except Exception as e:
         print_fail()
         print(f"{Colors.RED}{e}{Colors.RESET}")
         traceback.print_exc()
 
-
-# ==================== 7. 微信推送测试 ====================
+# ==================== 7. 微信推送 ====================
 def test_7_wechat_push():
-    """7. 微信推送测试 - 调用 check_wechat"""
+    """7. 微信推送 - 通知确认"""
     print_title("7. 微信推送", "💬")
-
+    
     try:
-        from app.checkers import check_wechat
-
-        result = check_wechat()
-
-        if not result['success']:
-            print_fail()
-            print(f"{Colors.RED}{result['message']}{Colors.RESET}")
-            return
-
-        data = result['data']
-
-        enabled = data.get('enabled', False)
+        from app.services.grid import WeChatPusher, MessageType
+        
+        pusher = WeChatPusher()
         print(f"   推送器: {Colors.GREEN}已初始化{Colors.RESET}")
-        print(f"   启用状态: {Colors.GREEN if enabled else Colors.YELLOW}{'已启用' if enabled else '未启用'}{Colors.RESET}")
-
+        print(f"   启用状态: {Colors.GREEN}{'已启用' if pusher.enabled else '未启用'}{Colors.RESET}")
+        
         print(f"\n{Colors.MAGENTA}📤 测试消息推送:{Colors.RESET}")
-        for test in data.get('test_results', []):
-            msg_type = test.get('type', 'N/A')
-            success = test.get('success', False)
-            status = f"{Colors.GREEN}成功{Colors.RESET}" if success else f"{Colors.YELLOW}跳过{Colors.RESET}(未启用)"
-            print(f"   {msg_type}: {status}")
-
+        r1 = pusher.push_message(MessageType.OBSERVE, {'message': '市场正常运作'})
+        print(f"   观察信号: {'✅成功' if r1 else '⏭️跳过(未启用)'}")
+        
+        r2 = pusher.push_risk_warning('YELLOW', 0.15)
+        print(f"   风险预警: {'✅成功' if r2 else '⏭️跳过(未启用)'}")
+        
+        r3 = pusher.push_rebalance_signal({'level': 'L3', 'message': '阈值再平衡'})
+        print(f"   再平衡信号: {'✅成功' if r3 else '⏭️跳过(未启用)'}")
+        
         print_ok()
-
     except Exception as e:
         print_fail()
         print(f"{Colors.RED}{e}{Colors.RESET}")
         traceback.print_exc()
 
-
-# ==================== 8. 日终监控测试 ====================
+# ==================== 8. 日终监控 ====================
 def test_portfolio_monitor():
-    """8. 日终监控测试 - 调用 check_monitor"""
-    print_title("8. 日终监控", "⏰")
-
+    """测试日终监控"""
+    print_title("日终监控", "⏰")
+    
     try:
-        from app.checkers import check_monitor
-
-        result = check_monitor()
-
-        if not result['success']:
-            print_fail()
-            print(f"{Colors.RED}{result['message']}{Colors.RESET}")
-            return
-
-        data = result['data']
-
+        from datetime import date, datetime
+        
         print(f"{Colors.MAGENTA}📅 测试监控时间检查:{Colors.RESET}")
-        print(f"   📅 今日日期: {data.get('today', 'N/A')}")
-        print(f"   🕐 当前时间: {data.get('current_time', 'N/A')}")
-        print(f"   🔔 日终检查时间: {'是' if data.get('is_check_time') else '否'}")
-
+        today = date.today()
+        current_time = datetime.now()
+        
+        # 检查是否是日终时间（15:30后）
+        is_check_time = current_time.hour >= 15 and current_time.minute >= 30
+        print(f"   {Colors.CYAN}📅 今日日期: {Colors.BOLD}{today}{Colors.RESET}")
+        print(f"   {Colors.CYAN}🕐 当前时间: {Colors.BOLD}{current_time.strftime('%H:%M')}{Colors.RESET}")
+        print(f"   {Colors.CYAN}🔔 日终检查时间: {Colors.GREEN}{'是' if is_check_time else '否'}{Colors.RESET}")
+        
+        # 检查是否需要季度再平衡
+        quarter = (today.month - 1) // 3 + 1
         print(f"\n{Colors.MAGENTA}📆 测试定时再平衡检查:{Colors.RESET}")
-        print(f"   📅 当前季度: Q{data.get('quarter', 'N/A')}")
-        print(f"   🔔 定时再平衡: 季度/年度")
-
+        print(f"   {Colors.CYAN}📅 当前季度: {Colors.BOLD}Q{quarter}{Colors.RESET}")
+        print(f"   {Colors.CYAN}🔔 定时再平衡: {Colors.GREEN}季度/年度{Colors.RESET}")
+        
+        # 测试再平衡日期检查
+        rebalance_dates = ['12-30', '04-01', '07-01', '10-01']
+        today_str = today.strftime('%m-%d')
+        is_rebalance_day = today_str in rebalance_dates
         print(f"\n{Colors.MAGENTA}📅 再平衡日期检查:{Colors.RESET}")
-        print(f"   今日: {data.get('today', 'N/A')[-5:]}")
-        print(f"   再平衡日期: {', '.join(data.get('rebalance_dates', []))}")
-        print(f"   是否再平衡日: {'是' if data.get('is_rebalance_day') else '否'}")
-
+        print(f"   今日: {today_str}")
+        print(f"   再平衡日期: {', '.join(rebalance_dates)}")
+        print(f"   是否再平衡日: {'✅是' if is_rebalance_day else '❌否'}")
+        
         print_ok()
-
+        
     except Exception as e:
         print_fail()
         print(f"{Colors.RED}{e}{Colors.RESET}")
         traceback.print_exc()
 
-
-# ==================== 9. 前端页面验证 ====================
+# ==================== 9. 前端页面 ====================
 def test_8_frontend():
-    """9. 前端页面验证 - 调用 get_frontend"""
-    print_title("9. 前端页面", "🌐")
-
+    """8. 前端页面 - UI验证"""
+    print_title("8. 前端页面", "🌐")
+    
     try:
-        from app.checkers import get_frontend
-
-        result = get_frontend()
-
-        if not result['success']:
-            print_fail()
-            print(f"{Colors.RED}{result['message']}{Colors.RESET}")
-            return
-
-        data = result['data']
-
         print(f"{Colors.MAGENTA}📋 前端页面列表:{Colors.RESET}")
+        pages = [
+            ("Dashboard", "系统总览", "/"),
+            ("Portfolio", "组合管理", "/portfolio"),
+            ("RiskView", "风险管理", "/risk"),
+            ("RebalanceView", "再平衡", "/rebalance"),
+            ("GridView", "网格策略", "/grid"),
+            ("SignalView", "信号引擎", "/signal"),
+            ("Settings", "系统设置", "/settings"),
+        ]
         print_line()
-
-        for page in data.get('pages', []):
-            print(f"   {page.get('name', 'N/A'):<15} {page.get('desc', 'N/A'):<15} {page.get('path', 'N/A')}")
-
+        for name, desc, path in pages:
+            print(f"   {Colors.CYAN}{name:<15} {desc:<12} {path}{Colors.RESET}")
         print_line()
-        print(f"\n{Colors.GREEN}✅ 访问 {data.get('base_url', 'http://localhost:80')} 查看前端页面{Colors.RESET}")
-
+        print(f"\n{Colors.GREEN}✅ 访问 http://localhost:80 查看前端页面{Colors.RESET}")
         print_ok()
-
     except Exception as e:
         print_fail()
         print(f"{Colors.RED}{e}{Colors.RESET}")
         traceback.print_exc()
-
 
 # ==================== S. 信号冲突处理测试 ====================
 def test_S_signal_conflict():
-    """S. 信号冲突处理测试 - 调用 check_conflict"""
-    print_title("S. 信号冲突处理", "⚔️")
-
+    """信号冲突处理测试"""
+    print_title("信号冲突处理测试", "⚔️")
+    
     try:
-        from app.checkers import check_conflict
-
-        result = check_conflict()
-
-        if not result['success']:
-            print_fail()
-            print(f"{Colors.RED}{result['message']}{Colors.RESET}")
-            return
-
-        data = result['data']
-
+        from app.services.signal import SignalConflictResolver
+        
         print(f"{Colors.MAGENTA}🔄 网格策略 vs 主系统信号冲突:{Colors.RESET}")
-        for i, scenario in enumerate(data.get('scenarios', []), 1):
-            if '网格' in scenario.get('name', ''):
-                name = scenario.get('name', 'N/A')
-                result_info = scenario.get('result', {})
-                print(f"   场景{i}: {name}")
-                print(f"   结果: {result_info.get('action', 'N/A')} - {result_info.get('reason', 'N/A')}")
-
+        
+        # 测试场景1: 网格运行中触发L4安全阀
+        grid_signal = {'level': 'GRID', 'message': '网格运行中'}
+        main_signal_L4 = {'level': 'L4', 'message': '泡沫止盈阀触发'}
+        
+        result1 = SignalConflictResolver.handle_grid_vs_main(grid_signal, main_signal_L4)
+        print(f"   场景1: 网格运行 + L4安全阀")
+        print(f"   结果: {result1['action']} - {result1['reason']}")
+        
+        # 测试场景2: 网格运行中触发L3阈值再平衡
+        main_signal_L3 = {'level': 'L3', 'message': '阈值再平衡'}
+        result2 = SignalConflictResolver.handle_grid_vs_main(grid_signal, main_signal_L3)
+        print(f"\n   场景2: 网格运行 + L3阈值再平衡")
+        print(f"   结果: {result2['action']} - {result2['reason']}")
+        
+        # 测试场景3: 网格运行中无主信号
+        result3 = SignalConflictResolver.handle_grid_vs_main(grid_signal, None)
+        print(f"\n   场景3: 网格运行 + 无主信号")
+        print(f"   结果: 继续运行网格")
+        
         print(f"\n{Colors.MAGENTA}⚔️  再平衡信号冲突处理:{Colors.RESET}")
-        for scenario in data.get('scenarios', []):
-            if 'L2' in scenario.get('name', '') and 'L3' in scenario.get('name', ''):
-                result_info = scenario.get('result', {})
-                print(f"   场景: L2(季度) + L3(阈值) + L4(安全阀)")
-                print(f"   优先级: L4 > L3 > L2")
-                print(f"   执行动作: {result_info.get('action', 'N/A')}")
-                print(f"   原因: {result_info.get('reason', 'N/A')}")
-
+        
+        # 测试场景: 多个再平衡信号同时触发
+        signals = [
+            {'level': 'L2', 'message': '季度再平衡', 'trigger': 'REBALANCE_CHECK'},
+            {'level': 'L4', 'message': '流动性减仓阀', 'trigger': 'SAFETY_VALVE'},
+            {'level': 'L3', 'message': '阈值再平衡', 'trigger': 'REBALANCE_CHECK'},
+        ]
+        
+        result4 = SignalConflictResolver.handle_rebalance_conflicts(signals)
+        print(f"   场景: L2(季度) + L3(阈值) + L4(安全阀)")
+        print(f"   优先级: L4 > L3 > L2")
+        print(f"   执行动作: {result4['action']}")
+        print(f"   原因: {result4['reason']}")
+        
         print(f"\n{Colors.MAGENTA}📜 信号等级法典摘要:{Colors.RESET}")
         print_line()
-        print(f"   {Colors.BOLD}L5 > L4 > L3 > L2 > L1{Colors.RESET}")
+        print(f"   L5 > L4 > L3 > L2 > L1")
         print(f"   同等级时: 风控信号优先于追求收益的信号")
         print(f"   网格策略: 主系统信号(L1-L4)绝对优先")
         print_line()
-
+        
         print_ok()
-
     except Exception as e:
         print_fail()
         print(f"{Colors.RED}{e}{Colors.RESET}")
         traceback.print_exc()
 
-
-# ==================== P. 性能基准测试 ====================
+# ==================== 性能测试 ====================
 def test_A_performance():
-    """P. 性能基准测试 - 调用 check_performance"""
-    print_title("P. 性能基准", "⚡")
-
+    """性能测试"""
+    print_title("性能测试", "⚡")
+    
     try:
-        from app.checkers import check_performance
-
-        result = check_performance()
-
-        if not result['success']:
-            print_fail()
-            print(f"{Colors.RED}{result['message']}{Colors.RESET}")
-            return
-
-        data = result['data']
-
-        print(f"{Colors.MAGENTA}📊 性能测试结果:{Colors.RESET}")
-        print_line()
-        print(f"   ETF数量: {data.get('etf_count', 0)}")
-        print(f"   总耗时: {data.get('total_time', 0)*1000:.2f}ms")
-        print(f"   平均耗时: {data.get('avg_per_call_ms', 0):.2f}ms")
-        print(f"   总调用次数: {data.get('total_calls', 0)}")
-
+        import time
+        from app.services.portfolio import price_service
+        from app.services.config import StrategicConfig
+        
+        config = StrategicConfig()
+        etf_codes = [a.etf_code for a in config.get_strategic_assets()]
+        
+        print(f"测试目标: {len(etf_codes)} 个ETF\n")
+        print(f"📊 性能基准测试开始...")
+        
+        total_time = 0.0
+        total_calls = 0
+        iterations = 3
+        
+        for i in range(iterations):
+            start_time = time.time()
+            prices = price_service.get_all_prices_batch(etf_codes)
+            elapsed = time.time() - start_time
+            
+            total_time += elapsed
+            total_calls += len(etf_codes)
+            
+            print(f"   迭代 {i+1}: {elapsed:.3f}s")
+        
+        avg_time = total_time / iterations
+        avg_per_call = total_time / total_calls * 1000
+        
+        print(f"\n📈 性能统计:")
+        print(f"   总耗时: {total_time:.3f}s")
+        print(f"   平均每次: {avg_time:.3f}s")
+        print(f"   单次获取: {avg_per_call:.2f}ms")
+        print(f"   总调用数: {total_calls}")
+        
         print_ok()
-
     except Exception as e:
         print_fail()
         print(f"{Colors.RED}{e}{Colors.RESET}")
         traceback.print_exc()
 
-
-# ==================== A. 运行全部测试 ====================
+# ==================== 全部测试 ====================
 def test_9_all():
-    """A. 运行全部测试"""
+    """运行全部测试"""
     print(f"\n{Colors.BOLD}{Colors.CYAN}{'=' * 72}{Colors.RESET}")
     print(f"{Colors.BOLD}{Colors.CYAN}  🏆 {'运行全部功能测试':^56}  🏆{Colors.RESET}")
     print(f"{Colors.BOLD}{Colors.CYAN}{'=' * 72}{Colors.RESET}\n")
-
+    
     test_0_database_init()
     test_1_price_service()
     test_2_strategic_config()
@@ -710,16 +801,13 @@ def test_9_all():
     test_6_grid_strategy()
     test_7_wechat_push()
     test_portfolio_monitor()
-    test_8_frontend()
     test_S_signal_conflict()
-    test_A_performance()
-
+    test_8_frontend()
+    
     print(f"\n{Colors.BOLD}{Colors.CYAN}{'=' * 72}{Colors.RESET}")
     print(f"{Colors.BOLD}{Colors.CYAN}  ✅ {'全部测试完成':^58}  ✅{Colors.RESET}")
     print(f"{Colors.BOLD}{Colors.CYAN}{'=' * 72}{Colors.RESET}\n")
 
-
-# ==================== 主程序 ====================
 def run_test(option):
     """根据选项运行测试"""
     tests = {
@@ -743,7 +831,7 @@ def run_test(option):
     
     if option in tests:
         tests[option]()
-    elif option == 'x' or option == 'X':
+    elif option == 'x' or option == 'X' or option == '0':
         print(f"\n{Colors.CYAN}👋 再见!{Colors.RESET}\n")
         sys.exit(0)
     else:
