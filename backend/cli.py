@@ -322,37 +322,70 @@ def test_A_performance():
 # ==================== 全部测试 ====================
 def test_9_all():
     """运行全部测试"""
-    print(f"\n{Colors.BOLD}{Colors.CYAN}{'═' * 60}{Colors.RESET}")
-    print(f"{Colors.BOLD}{Colors.CYAN}   🏆 运行全部测试{Colors.RESET}")
-    print(f"{Colors.BOLD}{Colors.CYAN}{'═' * 60}{Colors.RESET}\n")
+    print(f"\n{Colors.BOLD}{Colors.CYAN}{'=' * 68}{Colors.RESET}")
+    print(f"{Colors.BOLD}{Colors.CYAN}  🏆 {'运行全部功能测试':^52}  🏆{Colors.RESET}")
+    print(f"{Colors.BOLD}{Colors.CYAN}{'=' * 68}{Colors.RESET}\n")
     
-    test_1_price_service()
     test_2_strategic_config()
-    test_3_risk_management()
     test_4_rebalancing()
+    test_3_risk_management()
     test_5_signal_engine()
     test_6_grid_strategy()
+    test_portfolio_monitor()
     test_7_wechat_push()
+    test_1_price_service()
     test_8_frontend()
     
-    print(f"\n{Colors.BOLD}{Colors.GREEN}{'═' * 60}{Colors.RESET}")
-    print(f"{Colors.BOLD}{Colors.GREEN}   ✅ 全部测试完成{Colors.RESET}")
-    print(f"{Colors.BOLD}{Colors.GREEN}{'═' * 60}{Colors.RESET}\n")
+    print(f"\n{Colors.BOLD}{Colors.CYAN}{'=' * 68}{Colors.RESET}")
+    print(f"{Colors.BOLD}{Colors.CYAN}  ✅ {'全部测试完成':^54}  ✅{Colors.RESET}")
+    print(f"{Colors.BOLD}{Colors.CYAN}{'=' * 68}{Colors.RESET}\n")
+
+def test_portfolio_monitor():
+    """测试日终监控"""
+    print_title("日终监控", "⏰")
+    
+    try:
+        from datetime import date, datetime
+        
+        print(f"{Colors.MAGENTA}📅 测试监控时间检查:{Colors.RESET}")
+        today = date.today()
+        current_time = datetime.now()
+        
+        # 检查是否是日终时间（15:30后）
+        is_check_time = current_time.hour >= 15 and current_time.minute >= 30
+        print(f"   {Colors.CYAN}📅 今日日期: {Colors.BOLD}{today}{Colors.RESET}")
+        print(f"   {Colors.CYAN}🕐 当前时间: {Colors.BOLD}{current_time.strftime('%H:%M')}{Colors.RESET}")
+        print(f"   {Colors.CYAN}🔔 日终检查时间: {Colors.GREEN}{'是' if is_check_time else '否'}{Colors.RESET}")
+        
+        # 检查是否需要季度再平衡
+        quarter = (today.month - 1) // 3 + 1
+        print(f"\n{Colors.MAGENTA}📆 测试定时再平衡检查:{Colors.RESET}")
+        print(f"   {Colors.CYAN}📅 当前季度: {Colors.BOLD}Q{quarter}{Colors.RESET}")
+        print(f"   {Colors.CYAN}🔔 定时再平衡: {Colors.GREEN}季度/年度{Colors.RESET}")
+        
+        print_ok()
+        
+    except Exception as e:
+        print_fail()
+        print(f"{Colors.RED}{e}{Colors.RESET}")
+        traceback.print_exc()
 
 def run_test(option):
     """根据选项运行测试"""
     tests = {
-        '1': test_1_price_service,
-        '2': test_2_strategic_config,
+        '1': test_2_strategic_config,
+        '2': test_4_rebalancing,
         '3': test_3_risk_management,
-        '4': test_4_rebalancing,
-        '5': test_5_signal_engine,
-        '6': test_6_grid_strategy,
+        '4': test_5_signal_engine,
+        '5': test_6_grid_strategy,
+        '6': test_portfolio_monitor,
         '7': test_7_wechat_push,
-        '8': test_8_frontend,
-        'a': test_A_performance,
-        'A': test_A_performance,
-        '9': test_9_all,
+        '8': test_1_price_service,
+        '9': test_8_frontend,
+        'p': test_A_performance,
+        'P': test_A_performance,
+        'a': test_9_all,
+        'A': test_9_all,
     }
     
     if option in tests:
@@ -364,29 +397,37 @@ def run_test(option):
         print(f"\n{Colors.RED}❌ 无效选项: {option}{Colors.RESET}\n")
 
 def main():
+    """主入口"""
+    import sys
+    
+    # 支持命令行参数模式
     if len(sys.argv) > 1:
         run_test(sys.argv[1])
         return
     
-    # 检查是否有交互式终端
-    if not sys.stdin.isatty():
-        print(f"{Colors.CYAN}无交互式终端，示例: python cli.py 9{Colors.RESET}\n")
-        test_9_all()
-        print_menu()
-        return
-    
+    # 交互式模式
     while True:
+        print_header()
+        
         try:
-            print_header()
-            choice = input(f"{Colors.BOLD}请输入选项 [0-9, A]: {Colors.RESET}").strip()
-            if not choice:
-                continue
-            run_test(choice)
-        except EOFError:
-            print(f"\n{Colors.CYAN}👋 再见!{Colors.RESET}\n")
-            break
+            choice = input(f"{Colors.BOLD}{Colors.CYAN}请输入测试选项 [0-9, A, P]: {Colors.RESET}").strip()
+            
+            if choice == '0':
+                print(f"\n{Colors.BOLD}{Colors.YELLOW}👋 退出测试工具{Colors.RESET}\n")
+                break
+            else:
+                run_test(choice)
+                
         except KeyboardInterrupt:
-            print(f"\n{Colors.CYAN}👋 再见!{Colors.RESET}\n")
+            print(f"\n\n{Colors.BOLD}{Colors.YELLOW}👋 用户中断，退出测试工具{Colors.RESET}\n")
+            break
+        except Exception as e:
+            print(f"\n{Colors.BOLD}{Colors.RED}❌ 菜单执行错误: {e}{Colors.RESET}\n")
+            
+        try:
+            input(f"\n{Colors.BOLD}{Colors.CYAN}按回车键继续...{Colors.RESET}")
+            os.system('clear' if os.name == 'posix' else 'cls')
+        except EOFError:
             break
 
 if __name__ == '__main__':
