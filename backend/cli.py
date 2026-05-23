@@ -66,7 +66,7 @@ def test_0_database_init():
         import mysql.connector
         
         # 使用database.py中的配置
-        from services.database import DB_CONFIG
+        from app.services.database import DB_CONFIG
         
         print(f"{Colors.MAGENTA}🔌 测试数据库连接...{Colors.RESET}")
         print_line()

@@ -4,7 +4,7 @@ MAQuant Backend Application
 
 import os
 from flask import Flask
-from services.database import db, validate_db_config
+from .services.database import db, validate_db_config
 import logging
 
 logger = logging.getLogger(__name__)

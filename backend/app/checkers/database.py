@@ -20,7 +20,7 @@ def check_database():
     """
     try:
         import pymysql
-        from services.database import DB_CONFIG
+        from ..services.database import DB_CONFIG
         
         result = {
             'success': True,

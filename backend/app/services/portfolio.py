@@ -171,7 +171,7 @@ def fetch_realtime_price_akshare(etf_code: str) -> Tuple[float, float, float]:
 
 def update_realtime_prices() -> bool:
     """更新实时价格到数据库"""
-    from services.database import get_db_connection
+    from .database import get_db_connection
 
     try:
         connection = get_db_connection()
@@ -213,7 +213,7 @@ class PortfolioCalculator:
 
     def calculate_all_portfolio_metrics(self):
         """计算所有投资组合的持仓指标"""
-        from services.database import get_db_connection
+        from .database import get_db_connection
 
         try:
             connection = get_db_connection()
@@ -238,7 +238,7 @@ class PortfolioCalculator:
 
     def calculate_portfolio_metrics(self, portfolio_id: int):
         """计算指定投资组合的持仓指标"""
-        from services.database import get_db_connection
+        from .database import get_db_connection
 
         try:
             connection = get_db_connection()
