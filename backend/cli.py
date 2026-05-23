@@ -743,7 +743,7 @@ def run_test(option):
     
     if option in tests:
         tests[option]()
-    elif option == 'x' or option == 'X' or option == '0':
+    elif option == 'x' or option == 'X':
         print(f"\n{Colors.CYAN}👋 再见!{Colors.RESET}\n")
         sys.exit(0)
     else:
