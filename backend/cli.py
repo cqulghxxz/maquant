@@ -369,9 +369,16 @@ def main():
         return
     
     while True:
-        print_header()
-        choice = input(f"{Colors.BOLD}请输入选项 [0-9, A]: {Colors.RESET}").strip()
-        run_test(choice)
+        try:
+            print_header()
+            choice = input(f"{Colors.BOLD}请输入选项 [0-9, A]: {Colors.RESET}").strip()
+            run_test(choice)
+        except EOFError:
+            print(f"\n{Colors.CYAN}👋 再见!{Colors.RESET}\n")
+            break
+        except KeyboardInterrupt:
+            print(f"\n{Colors.CYAN}👋 再见!{Colors.RESET}\n")
+            break
 
 if __name__ == '__main__':
     main()
