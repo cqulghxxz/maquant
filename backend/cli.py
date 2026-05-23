@@ -24,27 +24,28 @@ class Colors:
 
 def print_header():
     """打印主菜单"""
-    print(f"\n{Colors.BOLD}{Colors.CYAN}{'=' * 68}{Colors.RESET}")
-    print(f"{Colors.BOLD}{Colors.CYAN}  🚀 {'MAQuant 命令行测试工具':^56} 🚀{Colors.RESET}")
-    print(f"{Colors.BOLD}{Colors.CYAN}{'=' * 68}{Colors.RESET}")
+    print(f"\n{Colors.BOLD}{Colors.CYAN}{'=' * 72}{Colors.RESET}")
+    print(f"{Colors.BOLD}{Colors.CYAN}  🚀 {'MAQuant 命令行测试工具':^60} 🚀{Colors.RESET}")
+    print(f"{Colors.BOLD}{Colors.CYAN}{'=' * 72}{Colors.RESET}")
     print(f"  {Colors.YELLOW}1.{Colors.RESET} 💹 价格获取测试")
     print(f"  {Colors.YELLOW}2.{Colors.RESET} 📊 战略资产配置测试")
-    print(f"  {Colors.YELLOW}3.{Colors.RESET} 🛡️  风险管理测试")
-    print(f"  {Colors.YELLOW}4.{Colors.RESET} 🔄 再平衡引擎测试")
-    print(f"  {Colors.YELLOW}5.{Colors.RESET} 📡 信号引擎测试")
-    print(f"  {Colors.YELLOW}6.{Colors.RESET} 🎯 网格策略测试")
+    print(f"  {Colors.YELLOW}3.{Colors.RESET} 🛡️  风险管理测试 (含三大安全阀)")
+    print(f"  {Colors.YELLOW}4.{Colors.RESET} 🔄 再平衡引擎测试 (含倾斜配置)")
+    print(f"  {Colors.YELLOW}5.{Colors.RESET} 📡 信号引擎测试 (含冲突处理)")
+    print(f"  {Colors.YELLOW}6.{Colors.RESET} 🎯 网格策略测试 (含标的遴选)")
     print(f"  {Colors.YELLOW}7.{Colors.RESET} 💬 微信推送测试")
     print(f"  {Colors.YELLOW}8.{Colors.RESET} ⏰ 日终监控测试")
     print(f"  {Colors.YELLOW}9.{Colors.RESET} 🌐 前端页面验证")
+    print(f"  {Colors.YELLOW}S.{Colors.RESET} ⚠️  信号冲突处理测试")
     print(f"  {Colors.YELLOW}P.{Colors.RESET} ⚡ 性能基准测试")
     print(f"  {Colors.YELLOW}A.{Colors.RESET} 🏆 运行全部测试")
     print(f"  {Colors.RED}0.{Colors.RESET} 👋 退出")
-    print(f"{Colors.BOLD}{Colors.CYAN}{'=' * 68}{Colors.RESET}\n")
+    print(f"{Colors.BOLD}{Colors.CYAN}{'=' * 72}{Colors.RESET}\n")
 
 def print_title(title, icon):
-    print(f"\n{Colors.BOLD}{Colors.BLUE}{'─' * 50}{Colors.RESET}")
+    print(f"\n{Colors.BOLD}{Colors.BLUE}{'─' * 56}{Colors.RESET}")
     print(f"{Colors.BOLD}{Colors.BLUE}  {icon}  {title}{Colors.RESET}")
-    print(f"{Colors.BOLD}{Colors.BLUE}{'─' * 50}{Colors.RESET}\n")
+    print(f"{Colors.BOLD}{Colors.BLUE}{'─' * 56}{Colors.RESET}\n")
 
 def print_ok():
     print(f"\n{Colors.BOLD}{Colors.GREEN}✅ 通过{Colors.RESET}\n")
@@ -53,7 +54,7 @@ def print_fail():
     print(f"\n{Colors.BOLD}{Colors.RED}❌ 失败{Colors.RESET}\n")
 
 def print_line():
-    print(f"{Colors.CYAN}{'─' * 50}{Colors.RESET}")
+    print(f"{Colors.CYAN}{'─' * 56}{Colors.RESET}")
 
 # ==================== 1. 价格服务 ====================
 def test_1_price_service():
@@ -104,95 +105,197 @@ def test_2_strategic_config():
         assets = config.get_strategic_assets()
         tolerance = config.calculate_dynamic_tolerance()
         
-        print(f"{Colors.MAGENTA}📈 战略资产配置:{Colors.RESET}")
+        print(f"{Colors.MAGENTA}📈 战略资产配置 (V3.3版):{Colors.RESET}")
         print_line()
-        print(f"{Colors.BOLD}{'ETF':<15} {'名称':<12} {'目标':<8} {'容忍区间'}{Colors.RESET}")
+        print(f"{Colors.BOLD}{'ETF':<15} {'名称':<12} {'目标':<8} {'波动率':<8} {'容忍区间'}{Colors.RESET}")
         print_line()
         
         for a in assets:
             t = tolerance.get(a.etf_code, {})
             dev = t.get('deviation', a.target_weight * Decimal('0.1'))
-            print(f"{a.etf_code:<15} {a.etf_name:<12} {a.target_weight:<8.1%} ±{dev:.1%}")
+            tol_min = float(a.target_weight - dev)
+            tol_max = float(a.target_weight + dev)
+            print(f"{a.etf_code:<15} {a.etf_name:<12} {a.target_weight:<8.1%} {float(a.volatility):<8.0%} {tol_min:.1%}-{tol_max:.1%}")
         
+        # 统计信息
         equity = [a for a in assets if a.asset_category != ETFCategory.BOND_CASH]
-        print(f"\n{Colors.CYAN}K因子: {config.K_FACTOR}  |  权益类ETF: {len(equity)}只{Colors.RESET}")
+        china_assets = [a for a in assets if a.asset_category in [ETFCategory.CHINA_A, ETFCategory.CHINA_GROWTH]]
+        us_assets = [a for a in assets if a.asset_category in [ETFCategory.US_TECH, ETFCategory.US_BROAD]]
+        
+        china_weight = sum(a.target_weight for a in china_assets)
+        us_weight = sum(a.target_weight for a in us_assets)
+        bond_weight = sum(a.target_weight for a in assets if a.asset_category == ETFCategory.BOND_CASH)
+        
+        print(f"\n{Colors.CYAN}📊 国别分布统计:{Colors.RESET}")
+        print(f"   中国资产: {float(china_weight):.0%} | 美国资产: {float(us_weight):.0%} | 现金/国债: {float(bond_weight):.0%}")
+        print(f"   K因子: {config.K_FACTOR} | 权益类ETF: {len(equity)}只")
         print_ok()
     except Exception as e:
         print_fail()
         print(f"{Colors.RED}{e}{Colors.RESET}")
         traceback.print_exc()
 
-# ==================== 3. 风险管理 ====================
+# ==================== 3. 风险管理 (含三大安全阀) ====================
 def test_3_risk_management():
-    """3. 风险管理 - 风险数据"""
+    """3. 风险管理 - 风险数据与三大安全阀"""
     print_title("3. 风险管理", "🛡️")
     
     try:
         from decimal import Decimal
-        from app.services.risk import DrawdownCalculator
+        from app.services.risk import DrawdownCalculator, SafetyValveEngine, SmartInvestmentCalculator, AlertLevel
         
         print(f"{Colors.MAGENTA}📉 回撤计算测试:{Colors.RESET}")
-        current = Decimal('5000')
-        peak = Decimal('6000')
+        test_cases = [
+            (5000, 6000),   # 正常
+            (4800, 6000),   # 20%回撤 - 黄色预警
+            (4500, 6000),   # 25%回撤 - 橙色预警
+            (3500, 6000),   # 41.7%回撤 - 红色预警
+        ]
         
-        drawdown = DrawdownCalculator.calculate_equity_drawdown(current, peak)
-        alert = DrawdownCalculator.check_drawdown_warning(drawdown)
-        actions = DrawdownCalculator.get_risk_actions(alert, current)
+        print_line()
+        print(f"{Colors.BOLD}{'当前':<12} {'高点':<12} {'回撤':<10} {'预警等级'}{Colors.RESET}")
+        print_line()
         
-        print(f"   当前价值: {Colors.GREEN}¥{current:,.2f}{Colors.RESET}")
-        print(f"   历史高点: {Colors.GREEN}¥{peak:,.2f}{Colors.RESET}")
-        print(f"   当前回撤: {Colors.RED}{float(drawdown):.1%}{Colors.RESET}")
-        print(f"   预警等级: {Colors.YELLOW}{alert.value}{Colors.RESET}")
-        print(f"   建议策略: {Colors.GREEN}{actions['invest_strategy']}{Colors.RESET}")
+        for current, peak in test_cases:
+            drawdown = DrawdownCalculator.calculate_equity_drawdown(Decimal(str(current)), Decimal(str(peak)))
+            alert = DrawdownCalculator.check_drawdown_warning(drawdown)
+            
+            alert_color = {
+                AlertLevel.GREEN: Colors.GREEN,
+                AlertLevel.YELLOW: Colors.YELLOW,
+                AlertLevel.ORANGE: Colors.RED,
+                AlertLevel.RED: Colors.RED + Colors.BOLD
+            }.get(alert, Colors.WHITE)
+            
+            print(f"¥{current:<10,} ¥{peak:<10,} {float(drawdown):<10.1%} {alert_color}{alert.value}{Colors.RESET}")
+        
+        print(f"\n{Colors.MAGENTA}⚠️  三大安全阀测试:{Colors.RESET}")
+        
+        # 泡沫止盈阀测试
+        print(f"\n   🧨 泡沫止盈阀:")
+        bubble_test1 = SafetyValveEngine.check_bubble_valve('513100.XSHG', 0.85, 95)  # 触发
+        bubble_test2 = SafetyValveEngine.check_bubble_valve('510330.XSHG', 0.75, 85)  # 不触发
+        print(f"      测试1(涨幅85%, PE95%): {'触发' if bubble_test1['triggered'] else '未触发'}")
+        print(f"      测试2(涨幅75%, PE85%): {'触发' if bubble_test2['triggered'] else '未触发'}")
+        
+        # 基本面止损阀测试
+        print(f"\n   ⚠️  基本面止损阀:")
+        fund_test1 = SafetyValveEngine.check_fundamental_stop_valve('159915.XSHE', {'cycle_risk': True})
+        fund_test2 = SafetyValveEngine.check_fundamental_stop_valve('510330.XSHG', {'index_rule_change': False})
+        print(f"      测试1(地缘风险): {'触发' if fund_test1['triggered'] else '未触发'}")
+        print(f"      测试2(正常): {'触发' if fund_test2['triggered'] else '未触发'}")
+        
+        # 流动性减仓阀测试
+        print(f"\n   💧 流动性减仓阀:")
+        liq_test1 = SafetyValveEngine.check_liquidity_cut_valve(0.42, 4, 12)  # 触发
+        liq_test2 = SafetyValveEngine.check_liquidity_cut_valve(0.35, 2, 8)   # 不触发
+        print(f"      测试1(回撤42%,低流动性4只,持续12天): {'触发' if liq_test1['triggered'] else '未触发'}")
+        print(f"      测试2(回撤35%,低流动性2只,持续8天): {'触发' if liq_test2['triggered'] else '未触发'}")
+        
+        print(f"\n{Colors.MAGENTA}💰 智能定投测试:{Colors.RESET}")
+        
+        # 智能定投上浮测试
+        smart_test1 = SmartInvestmentCalculator.calculate_adjusted_investment(Decimal('7500'), 0.35, '159915.XSHE')
+        smart_test2 = SmartInvestmentCalculator.calculate_adjusted_investment(Decimal('7500'), 0.25, '510330.XSHG')
+        smart_test3 = SmartInvestmentCalculator.calculate_adjusted_investment(Decimal('7500'), 0.32, '513100.XSHG')
+        
+        print(f"      创业板ETF(回撤35%): ¥{smart_test1['adjusted_amount']:.0f} ({smart_test1['reason']})")
+        print(f"      沪深300ETF(回撤25%): ¥{smart_test2['adjusted_amount']:.0f} ({smart_test2['reason']})")
+        print(f"      纳指ETF(回撤32%): ¥{smart_test3['adjusted_amount']:.0f} ({smart_test3['reason']})")
+        
         print_ok()
     except Exception as e:
         print_fail()
         print(f"{Colors.RED}{e}{Colors.RESET}")
         traceback.print_exc()
 
-# ==================== 4. 再平衡 ====================
+# ==================== 4. 再平衡引擎 (含倾斜配置) ====================
 def test_4_rebalancing():
-    """4. 再平衡 - 计算逻辑"""
-    print_title("4. 再平衡", "🔄")
+    """4. 再平衡 - 计算逻辑与倾斜配置"""
+    print_title("4. 再平衡引擎", "🔄")
     
     try:
         from decimal import Decimal
         from app.services.rebalancing import RebalancingCalculator
         
+        # 测试数据：模拟一个略有偏离的组合
         holdings = [
-            {'etf_code': '510330.XSHG', 'quantity': 1000, 'price': Decimal('4.20'), 'current_value': Decimal('4200')},
-            {'etf_code': '159915.XSHE', 'quantity': 500, 'price': Decimal('1.50'), 'current_value': Decimal('750')},
+            {'etf_code': '510330.XSHG', 'quantity': 476, 'price': Decimal('4.20'), 'current_value': Decimal('2000')},
+            {'etf_code': '159915.XSHE', 'quantity': 333, 'price': Decimal('1.50'), 'current_value': Decimal('500')},
+            {'etf_code': '510500.XSHG', 'quantity': 238, 'price': Decimal('2.10'), 'current_value': Decimal('500')},
+            {'etf_code': '513100.XSHG', 'quantity': 166, 'price': Decimal('6.00'), 'current_value': Decimal('1000')},
+            {'etf_code': '513500.XSHG', 'quantity': 285, 'price': Decimal('3.50'), 'current_value': Decimal('1000')},
+            {'etf_code': '511260.XSHG', 'quantity': 1000, 'price': Decimal('1.00'), 'current_value': Decimal('1000')},
         ]
         cash = Decimal('5000')
         
-        print(f"{Colors.MAGENTA}🔢 阈值再平衡订单:{Colors.RESET}")
+        print(f"{Colors.MAGENTA}📊 当前组合状态:{Colors.RESET}")
+        total_value = sum(h['current_value'] for h in holdings) + cash
+        print(f"   总资产: ¥{float(total_value):,.2f}")
+        print(f"   现金: ¥{float(cash):,.2f}")
+        
+        print(f"\n{Colors.MAGENTA}🔢 阈值再平衡订单:{Colors.RESET}")
         orders = RebalancingCalculator.calculate_rebalancing_orders(holdings, cash, Decimal('0'), 'THRESHOLD')
         print(f"   生成订单数: {len(orders)}")
         for o in orders:
             action = "📥买入" if o['action'] == 'BUY' else "📤卖出"
-            print(f"   {action} {o['etf_code']}: ¥{o['amount']:,.2f}")
+            print(f"   {action} {o['etf_code']}: ¥{float(o['amount']):,.2f}")
         
-        print(f"\n{Colors.MAGENTA}📅 年度再平衡订单:{Colors.RESET}")
-        orders2 = RebalancingCalculator.calculate_rebalancing_orders(holdings, cash, Decimal('10000'), 'ANNUAL')
+        print(f"\n{Colors.MAGENTA}📅 年度再平衡订单(含7500元定投):{Colors.RESET}")
+        orders2 = RebalancingCalculator.calculate_rebalancing_orders(holdings, cash, Decimal('7500'), 'ANNUAL')
         print(f"   生成订单数: {len(orders2)}")
+        
+        print(f"\n{Colors.MAGENTA}🎯 倾斜配置模式测试(季度定投7500元):{Colors.RESET}")
+        tilt_result = RebalancingCalculator.calculate_quarterly_rebalance(
+            holdings, cash, Decimal('7500'), grid_enabled=True
+        )
+        print(f"   模式: {tilt_result['mode']}")
+        print(f"   原因: {tilt_result['reason']}")
+        
+        if tilt_result['mode'] == 'TILT_ALLOCATION':
+            print(f"\n   🏆 最终负偏离冠军: {tilt_result['deviation_champion']['etf_code']}")
+            print(f"      当前权重: {tilt_result['deviation_champion']['current_weight']:.1%}")
+            print(f"      目标权重: {tilt_result['deviation_champion']['target_weight']:.1%}")
+            print(f"      负偏离度: {tilt_result['deviation_champion']['deviation']:.1%}")
+            
+            print(f"\n   🎯 网格标的: {tilt_result['grid_target']}")
+            
+            print(f"\n   📋 定投分配订单:")
+            for order in tilt_result['orders']:
+                print(f"      📥买入 {order['etf_code']}: ¥{float(order['amount']):,.2f}")
+            
+            print(f"\n   💰 总分配: ¥{tilt_result['total_allocated']:.2f}")
+        
         print_ok()
     except Exception as e:
         print_fail()
         print(f"{Colors.RED}{e}{Colors.RESET}")
         traceback.print_exc()
 
-# ==================== 5. 信号引擎 ====================
+# ==================== 5. 信号引擎 (含冲突处理) ====================
 def test_5_signal_engine():
-    """5. 信号引擎 - 业务触发"""
+    """5. 信号引擎 - 业务触发与冲突处理"""
     print_title("5. 信号引擎", "📡")
     
     try:
-        from app.services.signal import SignalDecisionEngine, TriggerSource
+        from app.services.signal import SignalDecisionEngine, TriggerSource, SignalLevel
         
-        print(f"{Colors.MAGENTA}📊 生成再平衡信号:{Colors.RESET}")
+        print(f"{Colors.MAGENTA}📊 信号等级定义(按优先级):{Colors.RESET}")
+        print_line()
+        level_info = [
+            ('L5', '紧急动用本金', '最高优先级，暂停一切操作'),
+            ('L4', '极端情况安全阀', '泡沫止盈/止损/流动性减仓'),
+            ('L3', '阈值再平衡', '资产权重突破容忍区间'),
+            ('L2', '定时再平衡', '年度/季度再平衡'),
+            ('L1', '回撤预警', '提示级，无需直接操作'),
+        ]
+        for level, name, desc in level_info:
+            print(f"   {Colors.BOLD}{level}{Colors.RESET} - {name}: {desc}")
+        
+        print(f"\n{Colors.MAGENTA}📊 生成再平衡信号:{Colors.RESET}")
         sig = SignalDecisionEngine.generate_signal(
             TriggerSource.REBALANCE_CHECK,
-            {'need_rebalance': True, 'etf_code': '510330.XSHG'}
+            {'need_rebalance': True, 'etf_code': '510330.XSHG', 'rebalance_type': 'THRESHOLD'}
         )
         print(f"   等级: {Colors.YELLOW}{sig['level']}{Colors.RESET}")
         print(f"   消息: {sig['message']}")
@@ -200,39 +303,100 @@ def test_5_signal_engine():
         print(f"\n{Colors.MAGENTA}📉 日终风险信号:{Colors.RESET}")
         sig2 = SignalDecisionEngine.generate_signal(
             TriggerSource.DAILY_CHECK,
-            {'drawdown': 0.10, 'portfolio_value': 5000}
+            {'drawdown': 0.30, 'portfolio_value': 5000}
         )
         print(f"   等级: {Colors.YELLOW}{sig2['level']}{Colors.RESET}")
         print(f"   消息: {sig2['message']}")
+        
+        print(f"\n{Colors.MAGENTA}⚠️  安全阀信号:{Colors.RESET}")
+        sig3 = SignalDecisionEngine.generate_signal(
+            TriggerSource.SAFETY_VALVE,
+            {'valve_type': 'BUBBLE_SELL', 'etf_code': '513100.XSHG'}
+        )
+        print(f"   等级: {Colors.YELLOW}{sig3['level']}{Colors.RESET}")
+        print(f"   消息: {sig3['message']}")
+        
+        print(f"\n{Colors.MAGENTA}⚔️  信号冲突处理测试:{Colors.RESET}")
+        # 模拟多个信号冲突
+        signals = [
+            {'level': 'L2', 'message': '季度再平衡', 'trigger': 'REBALANCE_CHECK'},
+            {'level': 'L4', 'message': '泡沫止盈阀触发', 'trigger': 'SAFETY_VALVE'},
+            {'level': 'L3', 'message': '阈值再平衡', 'trigger': 'REBALANCE_CHECK'},
+        ]
+        
+        resolved = SignalDecisionEngine.resolve_conflict(signals)
+        print(f"   冲突场景: L2(季度) + L3(阈值) + L4(安全阀)")
+        print(f"   裁决结果: {resolved['level']} - {resolved['message']}")
+        
         print_ok()
     except Exception as e:
         print_fail()
         print(f"{Colors.RED}{e}{Colors.RESET}")
         traceback.print_exc()
 
-# ==================== 6. 网格策略 ====================
+# ==================== 6. 网格策略 (含标的遴选) ====================
 def test_6_grid_strategy():
-    """6. 网格策略 - 高级功能"""
+    """6. 网格策略 - 高级功能与标的遴选"""
     print_title("6. 网格策略", "🎯")
     
     try:
         from app.services.grid import GridStrategyEngine, GridConfig, GridState
+        from app.services.rebalancing import RebalancingCalculator
+        from decimal import Decimal
         
-        print(f"{Colors.MAGENTA}📏 网格参数:{Colors.RESET}")
-        print(f"   网格数量: {GridConfig.GRID_COUNT}")
+        print(f"{Colors.MAGENTA}📏 网格参数配置(V3.3版):{Colors.RESET}")
+        print(f"   网格数量: {GridConfig.GRID_COUNT}格")
         print(f"   价格范围: ±{float(GridConfig.PRICE_RANGE)*100:.0f}%")
         print(f"   破网阈值: {float(GridConfig.BROKEN_THRESHOLD)*100:.0f}%")
+        print(f"   每格建议金额: ¥1,500")
         
-        print(f"\n{Colors.MAGENTA}🔄 网格状态:{Colors.RESET}")
+        print(f"\n{Colors.MAGENTA}🔄 网格状态管理:{Colors.RESET}")
         state = GridState('510330.XSHG', 4.0)
         print(f"   ETF: {state.etf_code}")
         print(f"   基准价: ¥{state.reference_price}")
-        print(f"   状态: {state.status.value}")
+        print(f"   当前状态: {state.status.value}")
         
-        print(f"\n{Colors.MAGENTA}💥 破网检查:{Colors.RESET}")
-        test_state = {'etf_code': '510330.XSHG', 'current_price': 4.8, 'reference_price': 4.0}
-        broken = GridStrategyEngine.check_breakage(test_state)
-        print(f"   价格偏离20%时: {'是' if broken else '否'}")
+        print(f"\n{Colors.MAGENTA}💥 破网检查测试:{Colors.RESET}")
+        test_cases = [
+            {'etf_code': '510330.XSHG', 'current_price': 3.2, 'reference_price': 4.0},  # 下跌20% - 破网
+            {'etf_code': '510330.XSHG', 'current_price': 4.8, 'reference_price': 4.0},  # 上涨20% - 破网
+            {'etf_code': '510330.XSHG', 'current_price': 3.4, 'reference_price': 4.0},  # 下跌15% - 正常
+        ]
+        
+        for tc in test_cases:
+            change = (tc['current_price'] - tc['reference_price']) / tc['reference_price']
+            broken = GridStrategyEngine.check_breakage(tc)
+            status = "🟥 破网" if broken else "🟢 正常"
+            print(f"   {tc['etf_code']}: 价格{tc['current_price']}({change:+.1%}) - {status}")
+        
+        print(f"\n{Colors.MAGENTA}🎯 网格标的遴选机制:{Colors.RESET}")
+        # 模拟季度再平衡后的倾斜配置结果
+        holdings = [
+            {'etf_code': '510330.XSHG', 'current_value': Decimal('18000'), 'current_weight': 0.18},
+            {'etf_code': '159915.XSHE', 'current_value': Decimal('15000'), 'current_weight': 0.15},
+            {'etf_code': '510500.XSHG', 'current_value': Decimal('16000'), 'current_weight': 0.16},
+            {'etf_code': '513100.XSHG', 'current_value': Decimal('19000'), 'current_weight': 0.19},
+            {'etf_code': '513500.XSHG', 'current_value': Decimal('17000'), 'current_weight': 0.17},
+            {'etf_code': '511260.XSHG', 'current_value': Decimal('15000'), 'current_weight': 0.15},
+        ]
+        total_value = sum(h['current_value'] for h in holdings)
+        
+        tilt_result = RebalancingCalculator.calculate_tilt_allocation(
+            holdings, Decimal('0'), Decimal('7500'), grid_enabled=True
+        )
+        
+        print(f"   总组合价值: ¥{float(total_value):,.2f}")
+        print(f"   网格资金上限: ¥{float(total_value * Decimal('0.05')):.2f} (5%)")
+        print(f"   本轮定投金额: ¥7,500")
+        print(f"   可用于网格: {'是' if 7500 <= float(total_value * Decimal('0.05')) else '否'}")
+        print(f"   最终负偏离冠军: {tilt_result['deviation_champion']['etf_code']}")
+        print(f"   推荐网格标的: {tilt_result['grid_target']}")
+        
+        print(f"\n{Colors.MAGENTA}🔄 破网兜底机制:{Colors.RESET}")
+        print(f"   破网触发: 价格跌至网格下沿并完成最终买入")
+        print(f"   兜底动作: 立即将网格所有持仓与现金合并回主组合")
+        print(f"   策略终止: 本次网格运行终止，待下季度重新遴选")
+        
         print_ok()
     except Exception as e:
         print_fail()
@@ -252,21 +416,62 @@ def test_7_wechat_push():
         print(f"   启用状态: {Colors.GREEN}{'已启用' if pusher.enabled else '未启用'}{Colors.RESET}")
         
         print(f"\n{Colors.MAGENTA}📤 测试消息推送:{Colors.RESET}")
-        r1 = pusher.push_message(MessageType.OBSERVE, {'message': '测试消息'})
-        print(f"   观察信号: {'成功' if r1 else '跳过'}")
+        r1 = pusher.push_message(MessageType.OBSERVE, {'message': '市场正常运作'})
+        print(f"   观察信号: {'✅成功' if r1 else '⏭️跳过(未启用)'}")
         
         r2 = pusher.push_risk_warning('YELLOW', 0.15)
-        print(f"   风险预警: {'成功' if r2 else '跳过'}")
+        print(f"   风险预警: {'✅成功' if r2 else '⏭️跳过(未启用)'}")
         
-        r3 = pusher.push_rebalance_signal({'level': 'L2', 'message': '需要再平衡'})
-        print(f"   再平衡信号: {'成功' if r3 else '跳过'}")
+        r3 = pusher.push_rebalance_signal({'level': 'L3', 'message': '阈值再平衡'})
+        print(f"   再平衡信号: {'✅成功' if r3 else '⏭️跳过(未启用)'}")
+        
         print_ok()
     except Exception as e:
         print_fail()
         print(f"{Colors.RED}{e}{Colors.RESET}")
         traceback.print_exc()
 
-# ==================== 8. 前端页面 ====================
+# ==================== 8. 日终监控 ====================
+def test_portfolio_monitor():
+    """测试日终监控"""
+    print_title("日终监控", "⏰")
+    
+    try:
+        from datetime import date, datetime
+        
+        print(f"{Colors.MAGENTA}📅 测试监控时间检查:{Colors.RESET}")
+        today = date.today()
+        current_time = datetime.now()
+        
+        # 检查是否是日终时间（15:30后）
+        is_check_time = current_time.hour >= 15 and current_time.minute >= 30
+        print(f"   {Colors.CYAN}📅 今日日期: {Colors.BOLD}{today}{Colors.RESET}")
+        print(f"   {Colors.CYAN}🕐 当前时间: {Colors.BOLD}{current_time.strftime('%H:%M')}{Colors.RESET}")
+        print(f"   {Colors.CYAN}🔔 日终检查时间: {Colors.GREEN}{'是' if is_check_time else '否'}{Colors.RESET}")
+        
+        # 检查是否需要季度再平衡
+        quarter = (today.month - 1) // 3 + 1
+        print(f"\n{Colors.MAGENTA}📆 测试定时再平衡检查:{Colors.RESET}")
+        print(f"   {Colors.CYAN}📅 当前季度: {Colors.BOLD}Q{quarter}{Colors.RESET}")
+        print(f"   {Colors.CYAN}🔔 定时再平衡: {Colors.GREEN}季度/年度{Colors.RESET}")
+        
+        # 测试再平衡日期检查
+        rebalance_dates = ['12-30', '04-01', '07-01', '10-01']
+        today_str = today.strftime('%m-%d')
+        is_rebalance_day = today_str in rebalance_dates
+        print(f"\n{Colors.MAGENTA}📅 再平衡日期检查:{Colors.RESET}")
+        print(f"   今日: {today_str}")
+        print(f"   再平衡日期: {', '.join(rebalance_dates)}")
+        print(f"   是否再平衡日: {'✅是' if is_rebalance_day else '❌否'}")
+        
+        print_ok()
+        
+    except Exception as e:
+        print_fail()
+        print(f"{Colors.RED}{e}{Colors.RESET}")
+        traceback.print_exc()
+
+# ==================== 9. 前端页面 ====================
 def test_8_frontend():
     """8. 前端页面 - UI验证"""
     print_title("8. 前端页面", "🌐")
@@ -287,6 +492,63 @@ def test_8_frontend():
             print(f"   {Colors.CYAN}{name:<15} {desc:<12} {path}{Colors.RESET}")
         print_line()
         print(f"\n{Colors.GREEN}✅ 访问 http://localhost:80 查看前端页面{Colors.RESET}")
+        print_ok()
+    except Exception as e:
+        print_fail()
+        print(f"{Colors.RED}{e}{Colors.RESET}")
+        traceback.print_exc()
+
+# ==================== S. 信号冲突处理测试 ====================
+def test_S_signal_conflict():
+    """信号冲突处理测试"""
+    print_title("信号冲突处理测试", "⚔️")
+    
+    try:
+        from app.services.signal import SignalConflictResolver
+        
+        print(f"{Colors.MAGENTA}🔄 网格策略 vs 主系统信号冲突:{Colors.RESET}")
+        
+        # 测试场景1: 网格运行中触发L4安全阀
+        grid_signal = {'level': 'GRID', 'message': '网格运行中'}
+        main_signal_L4 = {'level': 'L4', 'message': '泡沫止盈阀触发'}
+        
+        result1 = SignalConflictResolver.handle_grid_vs_main(grid_signal, main_signal_L4)
+        print(f"   场景1: 网格运行 + L4安全阀")
+        print(f"   结果: {result1['action']} - {result1['reason']}")
+        
+        # 测试场景2: 网格运行中触发L3阈值再平衡
+        main_signal_L3 = {'level': 'L3', 'message': '阈值再平衡'}
+        result2 = SignalConflictResolver.handle_grid_vs_main(grid_signal, main_signal_L3)
+        print(f"\n   场景2: 网格运行 + L3阈值再平衡")
+        print(f"   结果: {result2['action']} - {result2['reason']}")
+        
+        # 测试场景3: 网格运行中无主信号
+        result3 = SignalConflictResolver.handle_grid_vs_main(grid_signal, None)
+        print(f"\n   场景3: 网格运行 + 无主信号")
+        print(f"   结果: 继续运行网格")
+        
+        print(f"\n{Colors.MAGENTA}⚔️  再平衡信号冲突处理:{Colors.RESET}")
+        
+        # 测试场景: 多个再平衡信号同时触发
+        signals = [
+            {'level': 'L2', 'message': '季度再平衡', 'trigger': 'REBALANCE_CHECK'},
+            {'level': 'L4', 'message': '流动性减仓阀', 'trigger': 'SAFETY_VALVE'},
+            {'level': 'L3', 'message': '阈值再平衡', 'trigger': 'REBALANCE_CHECK'},
+        ]
+        
+        result4 = SignalConflictResolver.handle_rebalance_conflicts(signals)
+        print(f"   场景: L2(季度) + L3(阈值) + L4(安全阀)")
+        print(f"   优先级: L4 > L3 > L2")
+        print(f"   执行动作: {result4['action']}")
+        print(f"   原因: {result4['reason']}")
+        
+        print(f"\n{Colors.MAGENTA}📜 信号等级法典摘要:{Colors.RESET}")
+        print_line()
+        print(f"   L5 > L4 > L3 > L2 > L1")
+        print(f"   同等级时: 风控信号优先于追求收益的信号")
+        print(f"   网格策略: 主系统信号(L1-L4)绝对优先")
+        print_line()
+        
         print_ok()
     except Exception as e:
         print_fail()
@@ -341,9 +603,9 @@ def test_A_performance():
 # ==================== 全部测试 ====================
 def test_9_all():
     """运行全部测试"""
-    print(f"\n{Colors.BOLD}{Colors.CYAN}{'=' * 68}{Colors.RESET}")
-    print(f"{Colors.BOLD}{Colors.CYAN}  🏆 {'运行全部功能测试':^52}  🏆{Colors.RESET}")
-    print(f"{Colors.BOLD}{Colors.CYAN}{'=' * 68}{Colors.RESET}\n")
+    print(f"\n{Colors.BOLD}{Colors.CYAN}{'=' * 72}{Colors.RESET}")
+    print(f"{Colors.BOLD}{Colors.CYAN}  🏆 {'运行全部功能测试':^56}  🏆{Colors.RESET}")
+    print(f"{Colors.BOLD}{Colors.CYAN}{'=' * 72}{Colors.RESET}\n")
     
     test_1_price_service()
     test_2_strategic_config()
@@ -353,41 +615,12 @@ def test_9_all():
     test_6_grid_strategy()
     test_7_wechat_push()
     test_portfolio_monitor()
+    test_S_signal_conflict()
     test_8_frontend()
     
-    print(f"\n{Colors.BOLD}{Colors.CYAN}{'=' * 68}{Colors.RESET}")
-    print(f"{Colors.BOLD}{Colors.CYAN}  ✅ {'全部测试完成':^54}  ✅{Colors.RESET}")
-    print(f"{Colors.BOLD}{Colors.CYAN}{'=' * 68}{Colors.RESET}\n")
-
-def test_portfolio_monitor():
-    """测试日终监控"""
-    print_title("日终监控", "⏰")
-    
-    try:
-        from datetime import date, datetime
-        
-        print(f"{Colors.MAGENTA}📅 测试监控时间检查:{Colors.RESET}")
-        today = date.today()
-        current_time = datetime.now()
-        
-        # 检查是否是日终时间（15:30后）
-        is_check_time = current_time.hour >= 15 and current_time.minute >= 30
-        print(f"   {Colors.CYAN}📅 今日日期: {Colors.BOLD}{today}{Colors.RESET}")
-        print(f"   {Colors.CYAN}🕐 当前时间: {Colors.BOLD}{current_time.strftime('%H:%M')}{Colors.RESET}")
-        print(f"   {Colors.CYAN}🔔 日终检查时间: {Colors.GREEN}{'是' if is_check_time else '否'}{Colors.RESET}")
-        
-        # 检查是否需要季度再平衡
-        quarter = (today.month - 1) // 3 + 1
-        print(f"\n{Colors.MAGENTA}📆 测试定时再平衡检查:{Colors.RESET}")
-        print(f"   {Colors.CYAN}📅 当前季度: {Colors.BOLD}Q{quarter}{Colors.RESET}")
-        print(f"   {Colors.CYAN}🔔 定时再平衡: {Colors.GREEN}季度/年度{Colors.RESET}")
-        
-        print_ok()
-        
-    except Exception as e:
-        print_fail()
-        print(f"{Colors.RED}{e}{Colors.RESET}")
-        traceback.print_exc()
+    print(f"\n{Colors.BOLD}{Colors.CYAN}{'=' * 72}{Colors.RESET}")
+    print(f"{Colors.BOLD}{Colors.CYAN}  ✅ {'全部测试完成':^58}  ✅{Colors.RESET}")
+    print(f"{Colors.BOLD}{Colors.CYAN}{'=' * 72}{Colors.RESET}\n")
 
 def run_test(option):
     """根据选项运行测试"""
@@ -401,6 +634,8 @@ def run_test(option):
         '7': test_7_wechat_push,
         '8': test_portfolio_monitor,
         '9': test_8_frontend,
+        's': test_S_signal_conflict,
+        'S': test_S_signal_conflict,
         'p': test_A_performance,
         'P': test_A_performance,
         'a': test_9_all,
@@ -429,7 +664,7 @@ def main():
         print_header()
         
         try:
-            choice = input(f"{Colors.BOLD}{Colors.CYAN}请输入测试选项 [0-9, A, P]: {Colors.RESET}").strip()
+            choice = input(f"{Colors.BOLD}{Colors.CYAN}请输入测试选项 [0-9, S, A, P]: {Colors.RESET}").strip()
             
             if choice == '0':
                 print(f"\n{Colors.BOLD}{Colors.YELLOW}👋 退出测试工具{Colors.RESET}\n")

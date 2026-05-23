@@ -18,6 +18,13 @@ class AlertLevel(Enum):
     RED = "RED"          # 严重警告 (回撤40%)
 
 
+class SafetyValveType(Enum):
+    """安全阀类型"""
+    BUBBLE_SELL = "BUBBLE_SELL"      # 泡沫止盈阀
+    FUNDAMENTAL_STOP = "FUNDAMENTAL_STOP"  # 基本面止损阀
+    LIQUIDITY_CUT = "LIQUIDITY_CUT"  # 流动性减仓阀
+
+
 class DrawdownCalculator:
     """回撤计算器"""
     
@@ -73,6 +80,146 @@ class DrawdownCalculator:
             }
         }
         return actions.get(alert_level, actions[AlertLevel.GREEN])
+
+
+class SafetyValveEngine:
+    """安全阀引擎 - 极端情况处理"""
+    
+    @staticmethod
+    def check_bubble_valve(
+        etf_code: str,
+        price_change_from_rebalance: float,
+        pe_ttm_percentile: float
+    ) -> Dict:
+        """
+        泡沫止盈阀检查
+        触发条件: 涨幅>80% 且 PE-TTM分位数>90%
+        """
+        triggered = price_change_from_rebalance > 0.8 and pe_ttm_percentile > 90
+        
+        return {
+            'triggered': triggered,
+            'type': SafetyValveType.BUBBLE_SELL.value,
+            'etf_code': etf_code,
+            'action': '阶梯式止盈: 将该ETF权重降至目标权重的75%',
+            'reason': f'涨幅{price_change_from_rebalance:.1%}, PE分位数{pe_ttm_percentile}%'
+        }
+    
+    @staticmethod
+    def check_fundamental_stop_valve(
+        etf_code: str,
+        risk_factors: Dict
+    ) -> Dict:
+        """
+        基本面止损阀检查
+        触发条件: 标的资产面临无法交易的周期风险、指数编制规则重大变更、ETF规模持续萎缩
+        """
+        has_cycle_risk = risk_factors.get('cycle_risk', False)
+        index_rule_change = risk_factors.get('index_rule_change', False)
+        fund_size_risk = risk_factors.get('fund_size_risk', False)
+        
+        triggered = has_cycle_risk or index_rule_change or fund_size_risk
+        
+        reasons = []
+        if has_cycle_risk:
+            reasons.append('地缘政治/退市风险')
+        if index_rule_change:
+            reasons.append('指数编制规则重大变更')
+        if fund_size_risk:
+            reasons.append('ETF规模持续萎缩(<5000万)')
+        
+        return {
+            'triggered': triggered,
+            'type': SafetyValveType.FUNDAMENTAL_STOP.value,
+            'etf_code': etf_code,
+            'action': '无条件置换: 清空该ETF持仓，资金按剩余目标权重分配',
+            'reason': ', '.join(reasons)
+        }
+    
+    @staticmethod
+    def check_liquidity_cut_valve(
+        drawdown: float,
+        low_volume_count: int,
+        consecutive_days: int
+    ) -> Dict:
+        """
+        流动性减仓阀检查
+        触发条件: 回撤>40% 且 超过3只ETF成交量持续5日低于月均量20%，持续超过10个交易日
+        """
+        triggered = drawdown > 0.4 and low_volume_count > 3 and consecutive_days > 10
+        
+        return {
+            'triggered': triggered,
+            'type': SafetyValveType.LIQUIDITY_CUT.value,
+            'action': '战略性减仓: 将整体权益仓位从90%降至70%',
+            'reason': f'回撤{drawdown:.1%}, 低流动性ETF数量{low_volume_count}, 持续天数{consecutive_days}'
+        }
+    
+    @staticmethod
+    def check_all_valves(
+        portfolio_data: Dict
+    ) -> Dict:
+        """检查所有安全阀"""
+        results = []
+        
+        # 检查泡沫止盈阀
+        bubble_result = SafetyValveEngine.check_bubble_valve(
+            portfolio_data.get('etf_code', ''),
+            portfolio_data.get('price_change', 0),
+            portfolio_data.get('pe_ttm_percentile', 0)
+        )
+        results.append(bubble_result)
+        
+        # 检查基本面止损阀
+        fund_result = SafetyValveEngine.check_fundamental_stop_valve(
+            portfolio_data.get('etf_code', ''),
+            portfolio_data.get('risk_factors', {})
+        )
+        results.append(fund_result)
+        
+        # 检查流动性减仓阀
+        liq_result = SafetyValveEngine.check_liquidity_cut_valve(
+            portfolio_data.get('drawdown', 0),
+            portfolio_data.get('low_volume_count', 0),
+            portfolio_data.get('consecutive_days', 0)
+        )
+        results.append(liq_result)
+        
+        return {
+            'valves': results,
+            'any_triggered': any(r['triggered'] for r in results),
+            'priority_action': next((r for r in results if r['triggered']), None)
+        }
+
+
+class SmartInvestmentCalculator:
+    """智能定投计算器"""
+    
+    @staticmethod
+    def calculate_adjusted_investment(
+        base_amount: Decimal,
+        drawdown: float,
+        etf_code: str = None
+    ) -> Dict:
+        """
+        计算调整后的定投金额
+        当159915或513100回撤超过30%时，定投金额上浮50%
+        """
+        adjusted_amount = base_amount
+        reason = "常规定投"
+        
+        # 检查是否符合智能定投条件
+        if etf_code in ['159915.XSHE', '513100.XSHG'] and drawdown > 0.3:
+            adjusted_amount = base_amount * Decimal('1.5')
+            reason = f"{etf_code}回撤{drawdown:.1%}>30%，定投上浮50%"
+        
+        return {
+            'base_amount': float(base_amount),
+            'adjusted_amount': float(adjusted_amount),
+            'drawdown': drawdown,
+            'etf_code': etf_code,
+            'reason': reason
+        }
 
 
 def calculate_portfolio_risk(current_value: Decimal, peak_value: Decimal) -> Dict:
