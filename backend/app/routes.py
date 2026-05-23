@@ -377,7 +377,7 @@ def api_check_database():
         })
 
 
-@api.route('/check/price', methods=['GET'])
+@api.route('/prices/check', methods=['GET'])
 def api_check_price():
     """价格服务检查 API"""
     try:
@@ -530,7 +530,7 @@ def api_check_risk():
         })
 
 
-@api.route('/check/rebalancing', methods=['GET'])
+@api.route('/rebalancing/check', methods=['GET'])
 def api_check_rebalancing():
     """再平衡检查 API"""
     try:
@@ -571,7 +571,7 @@ def api_check_rebalancing():
         })
 
 
-@api.route('/check/signal', methods=['GET'])
+@api.route('/signal/check', methods=['GET'])
 def api_check_signal():
     """信号引擎检查 API"""
     try:
@@ -702,7 +702,7 @@ def api_check_grid():
         })
 
 
-@api.route('/check/wechat', methods=['GET'])
+@api.route('/wechat/push', methods=['POST'])
 def api_check_wechat():
     """微信推送检查 API"""
     try:
@@ -803,7 +803,7 @@ def api_get_frontend():
         })
 
 
-@api.route('/check/conflict', methods=['GET'])
+@api.route('/signal/conflict', methods=['GET'])
 def api_check_conflict():
     """信号冲突处理检查 API"""
     try:
@@ -895,7 +895,7 @@ def api_check_performance():
         })
 
 
-@api.route('/check/all', methods=['GET'])
+@api.route('/system/check-all', methods=['GET'])
 def api_check_all():
     """运行所有检查 API"""
     try:
