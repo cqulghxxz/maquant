@@ -368,10 +368,19 @@ def main():
         run_test(sys.argv[1])
         return
     
+    # 检查是否有交互式终端
+    if not sys.stdin.isatty():
+        print(f"{Colors.CYAN}无交互式终端，使用命令行模式。示例: python cli.py 9{Colors.RESET}\n")
+        print(f"{Colors.CYAN}直接运行全部测试...{Colors.RESET}\n")
+        test_9_all()
+        return
+    
     while True:
         try:
             print_header()
             choice = input(f"{Colors.BOLD}请输入选项 [0-9, A]: {Colors.RESET}").strip()
+            if not choice:
+                continue
             run_test(choice)
         except EOFError:
             print(f"\n{Colors.CYAN}👋 再见!{Colors.RESET}\n")
