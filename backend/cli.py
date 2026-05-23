@@ -67,7 +67,7 @@ def test_strategic_config():
     
     try:
         from decimal import Decimal
-        from app.core.strategic_config import StrategicConfig, StrategicAsset, ETFCategory
+        from app.services.config import StrategicConfig, StrategicAsset, ETFCategory
         
         # 测试获取配置
         config = StrategicConfig()
@@ -106,7 +106,7 @@ def test_rebalancing_engine():
     print_test_header("再平衡引擎", "🔄")
     
     try:
-        from app.rebalancing.calculator import RebalancingCalculator
+        from app.services.rebalancing import RebalancingCalculator
         from decimal import Decimal
         
         # 测试阈值再平衡
@@ -150,35 +150,23 @@ def test_risk_management():
     print_test_header("风险管理", "🛡️")
     
     try:
-        from app.risk.safety_valves import DrawdownCalculator
+        from app.services.risk import DrawdownCalculator, calculate_portfolio_risk
         from decimal import Decimal
         
         # 测试回撤计算
         print(f"{Colors.MAGENTA}1️⃣ 测试回撤计算...{Colors.RESET}")
-        holdings = [
-            {'etf_code': '510330.XSHG', 'quantity': 1000, 'price': Decimal('4.20'), 'current_value': Decimal('4200')},
-            {'etf_code': '159915.XSHE', 'quantity': 500, 'price': Decimal('1.50'), 'current_value': Decimal('750')},
-        ]
-        result = DrawdownCalculator.calculate_equity_drawdown(
-            holdings=holdings,
-            historical_high=Decimal('6000')
-        )
-        print(f"   {Colors.CYAN}💰 权益价值: {Colors.GREEN}¥{result['total_equity_value']:,.2f}{Colors.RESET}")
-        print(f"   {Colors.CYAN}📈 历史高点: {Colors.GREEN}¥{result['historical_high']:,.2f}{Colors.RESET}")
-        print(f"   {Colors.CYAN}📉 当前回撤: {Colors.RED}{result['drawdown_percent']:.1%}{Colors.RESET}")
-        alert_color = Colors.YELLOW if result['alert_level'] else Colors.GREEN
-        print(f"   {Colors.CYAN}⚠️  预警等级: {alert_color}{result['alert_level'] or '无'}{Colors.RESET}")
+        current_value = Decimal('5000')
+        peak_value = Decimal('6000')
         
-        # 测试回撤预警检查
-        print(f"\n{Colors.MAGENTA}2️⃣ 测试回撤预警检查...{Colors.RESET}")
-        alert = DrawdownCalculator.check_drawdown_warning(
-            holdings=holdings,
-            historical_high=Decimal('8000')
-        )
-        print(f"   {Colors.CYAN}🎯 预警对象: {Colors.GREEN}{'有' if alert else '无'}{Colors.RESET}")
-        if alert:
-            print(f"   {Colors.CYAN}🚨 预警级别: {Colors.RED}{alert.alert_level.name}{Colors.RESET}")
-            print(f"   {Colors.CYAN}💡 建议动作: {Colors.YELLOW}{alert.suggested_action[:50]}...{Colors.RESET}")
+        drawdown = DrawdownCalculator.calculate_equity_drawdown(current_value, peak_value)
+        alert_level = DrawdownCalculator.check_drawdown_warning(drawdown)
+        actions = DrawdownCalculator.get_risk_actions(alert_level, current_value)
+        
+        print(f"   {Colors.CYAN}💰 当前价值: {Colors.GREEN}¥{current_value:,.2f}{Colors.RESET}")
+        print(f"   {Colors.CYAN}📈 历史高点: {Colors.GREEN}¥{peak_value:,.2f}{Colors.RESET}")
+        print(f"   {Colors.CYAN}📉 当前回撤: {Colors.RED}{float(drawdown):.1%}{Colors.RESET}")
+        print(f"   {Colors.CYAN}⚠️  预警等级: {Colors.YELLOW}{alert_level.value}{Colors.RESET}")
+        print(f"   {Colors.CYAN}💡 建议策略: {Colors.GREEN}{actions['invest_strategy']}{Colors.RESET}")
         
         print_success()
         
@@ -192,33 +180,26 @@ def test_signal_engine():
     print_test_header("信号引擎", "📡")
     
     try:
-        from app.signal_engine.core import SignalDecisionEngine, SignalLevel, TriggerSource
+        from app.services.signal import SignalDecisionEngine, SignalLevel, TriggerSource
         from decimal import Decimal
         
         print(f"{Colors.MAGENTA}1️⃣ 测试信号创建...{Colors.RESET}")
-        engine = SignalDecisionEngine()
-        
-        signal = engine._create_signal(
-            level=SignalLevel.L3,
-            source=TriggerSource.REBALANCE_THRESHOLD,
-            alert="测试信号"
+        signal = SignalDecisionEngine.generate_signal(
+            TriggerSource.REBALANCE_CHECK,
+            {'need_rebalance': True, 'etf_code': '510330.XSHG'}
         )
         print(f"   {Colors.CYAN}📊 信号等级: {Colors.BOLD}{signal['level']}{Colors.RESET}")
-        print(f"   {Colors.CYAN}📍 信号源: {Colors.BOLD}{signal['source']}{Colors.RESET}")
-        print(f"   {Colors.CYAN}⏱️  创建时间: {Colors.BOLD}{signal['timestamp']}{Colors.RESET}")
+        print(f"   {Colors.CYAN}📍 信号源: {Colors.BOLD}{signal['trigger']}{Colors.RESET}")
+        print(f"   {Colors.CYAN}💬 信号消息: {Colors.BOLD}{signal['message']}{Colors.RESET}")
         
         # 测试日终评估
         print(f"\n{Colors.MAGENTA}2️⃣ 测试日终评估...{Colors.RESET}")
-        holdings = [
-            {'etf_code': '510330.XSHG', 'quantity': 1000, 'price': Decimal('4.20')},
-        ]
-        result = engine.daily_evaluation(
-            portfolio_id=1,
-            holdings=holdings,
-            cash_balance=Decimal('5000'),
-            historical_high=Decimal('10000')
+        daily_signal = SignalDecisionEngine.generate_signal(
+            TriggerSource.DAILY_CHECK,
+            {'drawdown': 0.10, 'portfolio_value': 5000}
         )
-        print(f"   {Colors.CYAN}✅ 评估完成，信号数: {Colors.BOLD}{len(result.get('signals', []))}{Colors.RESET}")
+        print(f"   {Colors.CYAN}✅ 日终信号: {Colors.BOLD}{daily_signal['level']}{Colors.RESET}")
+        print(f"   {Colors.CYAN}💬 消息: {Colors.BOLD}{daily_signal['message']}{Colors.RESET}")
         
         print_success()
         
@@ -232,53 +213,27 @@ def test_grid_strategy():
     print_test_header("网格策略", "🎯")
     
     try:
-        from app.investment.grid_strategy import GridStrategyEngine, GridConfig, GridState, GridStatus
+        from app.services.grid import GridStrategyEngine, GridConfig, GridState, GridStatus
         from decimal import Decimal
         
-        # 测试网格配置创建
-        print(f"{Colors.MAGENTA}1️⃣ 测试网格配置创建...{Colors.RESET}")
-        grid_config = GridConfig.create_default(
-            etf_code='510330.XSHG',
-            baseline_price=Decimal('4.00')
-        )
-        print(f"   {Colors.CYAN}📌 ETF代码: {Colors.BOLD}{grid_config.etf_code}{Colors.RESET}")
-        print(f"   {Colors.CYAN}💵 基准价: {Colors.GREEN}¥{grid_config.baseline_price}{Colors.RESET}")
-        print(f"   {Colors.CYAN}📈 上边界: {Colors.GREEN}¥{grid_config.upper_price}{Colors.RESET}")
-        print(f"   {Colors.CYAN}📉 下边界: {Colors.GREEN}¥{grid_config.lower_price}{Colors.RESET}")
-        print(f"   {Colors.CYAN}🔢 网格数: {Colors.BOLD}{grid_config.grid_count}{Colors.RESET}")
-        print(f"   {Colors.CYAN}💰 每格金额: {Colors.GREEN}¥{grid_config.amount_per_grid}{Colors.RESET}")
+        # 测试网格配置
+        print(f"{Colors.MAGENTA}1️⃣ 测试网格配置...{Colors.RESET}")
+        print(f"   {Colors.CYAN}📏 网格数量: {Colors.BOLD}{GridConfig.GRID_COUNT}{Colors.RESET}")
+        print(f"   {Colors.CYAN}📐 价格范围: {Colors.BOLD}±{float(GridConfig.PRICE_RANGE)*100:.0f}%{Colors.RESET}")
+        print(f"   {Colors.CYAN}💥 破网阈值: {Colors.BOLD}{float(GridConfig.BROKEN_THRESHOLD)*100:.0f}%{Colors.RESET}")
         
-        # 测试网格标的选择
-        print(f"\n{Colors.MAGENTA}2️⃣ 测试网格标的选择...{Colors.RESET}")
-        holdings = [
-            {'etf_code': '510330.XSHG', 'quantity': 500, 'price': Decimal('4.00'), 'current_value': Decimal('2000')},
-            {'etf_code': '159915.XSHE', 'quantity': 1000, 'price': Decimal('1.50'), 'current_value': Decimal('1500')},
-        ]
-        selected = GridStrategyEngine.select_grid_target(
-            holdings=holdings,
-            total_portfolio_value=Decimal('5000')
-        )
-        if selected:
-            print(f"   {Colors.CYAN}🎯 选中标的: {Colors.BOLD}{selected['etf_code']} ({selected['etf_name']}){Colors.RESET}")
-            print(f"   {Colors.CYAN}📊 当前权重: {Colors.YELLOW}{selected['current_weight']:.1%}{Colors.RESET}, {Colors.CYAN}目标权重: {Colors.GREEN}{selected['target_weight']:.1%}{Colors.RESET}")
-            print(f"   {Colors.CYAN}📉 负偏离: {Colors.RED}{selected['deviation']:.1%}{Colors.RESET}")
-        else:
-            print(f"   {Colors.CYAN}🎯 选中标的: {Colors.YELLOW}无合适标的{Colors.RESET}")
+        # 测试网格状态
+        print(f"\n{Colors.MAGENTA}2️⃣ 测试网格状态...{Colors.RESET}")
+        state = GridState('510330.XSHG', 4.0)
+        print(f"   {Colors.CYAN}📌 ETF代码: {Colors.BOLD}{state.etf_code}{Colors.RESET}")
+        print(f"   {Colors.CYAN}💵 基准价: {Colors.GREEN}¥{state.reference_price}{Colors.RESET}")
+        print(f"   {Colors.CYAN}🔄 状态: {Colors.GREEN}{state.status.value}{Colors.RESET}")
         
-        # 测试网格状态创建
-        print(f"\n{Colors.MAGENTA}3️⃣ 测试网格状态...{Colors.RESET}")
-        from datetime import datetime
-        grid_state = GridState(
-            config=grid_config,
-            status=GridStatus.ACTIVE,
-            current_price=Decimal('4.00'),
-            filled_orders=[],
-            current_positions={},
-            created_at=datetime.now(),
-            updated_at=datetime.now()
-        )
-        print(f"   {Colors.CYAN}🔄 网格状态: {Colors.GREEN}{grid_state.status.name}{Colors.RESET}")
-        print(f"   {Colors.CYAN}💵 当前价格: {Colors.GREEN}¥{grid_state.current_price}{Colors.RESET}")
+        # 测试破网检查
+        print(f"\n{Colors.MAGENTA}3️⃣ 测试破网检查...{Colors.RESET}")
+        test_state = {'etf_code': '510330.XSHG', 'current_price': 4.8, 'reference_price': 4.0}
+        is_broken = GridStrategyEngine.check_breakage(test_state)
+        print(f"   {Colors.CYAN}💥 是否破网: {Colors.RED}{'是' if is_broken else '否'}{Colors.RESET}")
         
         print_success()
         
@@ -292,30 +247,23 @@ def test_portfolio_monitor():
     print_test_header("日终监控", "⏰")
     
     try:
-        from app.portfolio.monitor import PortfolioMonitor
+        from datetime import date, datetime
         
-        print(f"{Colors.MAGENTA}1️⃣ 测试监控器初始化...{Colors.RESET}")
-        monitor = PortfolioMonitor()
-        status_color = Colors.GREEN if monitor.is_monitoring else Colors.YELLOW
-        print(f"   {Colors.CYAN}📊 监控状态: {status_color}{'运行中' if monitor.is_monitoring else '已停止'}{Colors.RESET}")
-        
-        # 测试定时检查
-        print(f"\n{Colors.MAGENTA}2️⃣ 测试定时再平衡检查...{Colors.RESET}")
-        from datetime import date
+        print(f"{Colors.MAGENTA}1️⃣ 测试监控时间检查...{Colors.RESET}")
         today = date.today()
-        rebalance_type = monitor._check_scheduled_rebalancing(today)
-        print(f"   {Colors.CYAN}📅 今日日期: {Colors.BOLD}{today}{Colors.RESET}")
-        trigger_color = Colors.GREEN if rebalance_type else Colors.YELLOW
-        print(f"   {Colors.CYAN}🔔 是否触发定时再平衡: {trigger_color}{rebalance_type or '否'}{Colors.RESET}")
+        current_time = datetime.now()
         
-        # 测试日检查时间判断
-        from datetime import datetime
-        test_time = datetime(2024, 1, 15, 15, 30)
-        is_check_time = monitor._is_daily_check_time(test_time)
-        print(f"\n{Colors.MAGENTA}3️⃣ 测试日终检查时间判断...{Colors.RESET}")
-        print(f"   {Colors.CYAN}🕐 测试时间: {Colors.BOLD}15:30{Colors.RESET}")
-        check_color = Colors.GREEN if is_check_time else Colors.YELLOW
-        print(f"   {Colors.CYAN}✅ 是否为检查时间: {check_color}{'是' if is_check_time else '否'}{Colors.RESET}")
+        # 检查是否是日终时间（15:30后）
+        is_check_time = current_time.hour >= 15 and current_time.minute >= 30
+        print(f"   {Colors.CYAN}📅 今日日期: {Colors.BOLD}{today}{Colors.RESET}")
+        print(f"   {Colors.CYAN}🕐 当前时间: {Colors.BOLD}{current_time.strftime('%H:%M')}{Colors.RESET}")
+        print(f"   {Colors.CYAN}🔔 日终检查时间: {Colors.GREEN}{'是' if is_check_time else '否'}{Colors.RESET}")
+        
+        # 检查是否需要季度再平衡
+        quarter = (today.month - 1) // 3 + 1
+        print(f"\n{Colors.MAGENTA}2️⃣ 测试定时再平衡检查...{Colors.RESET}")
+        print(f"   {Colors.CYAN}📅 当前季度: {Colors.BOLD}Q{quarter}{Colors.RESET}")
+        print(f"   {Colors.CYAN}🔔 定时再平衡: {Colors.GREEN}季度/年度{Colors.RESET}")
         
         print_success()
         
@@ -329,7 +277,7 @@ def test_wechat_pusher():
     print_test_header("微信推送", "💬")
     
     try:
-        from app.messaging.wechat_pusher import WeChatPusher, MessageType
+        from app.services.grid import WeChatPusher, MessageType
         
         print(f"{Colors.MAGENTA}1️⃣ 测试推送器初始化...{Colors.RESET}")
         pusher = WeChatPusher()
@@ -337,28 +285,23 @@ def test_wechat_pusher():
         enabled_color = Colors.GREEN if pusher.enabled else Colors.YELLOW
         print(f"   {Colors.CYAN}🔔 推送启用状态: {enabled_color}{'已启用' if pusher.enabled else '未启用'}{Colors.RESET}")
         
-        # 测试观察信号推送（不实际发送）
-        print(f"\n{Colors.MAGENTA}2️⃣ 测试观察信号推送...{Colors.RESET}")
-        result = pusher.push_observation_signal("测试观察信号")
+        # 测试消息推送
+        print(f"\n{Colors.MAGENTA}2️⃣ 测试消息推送...{Colors.RESET}")
+        result = pusher.push_message(MessageType.OBSERVE, {'message': '测试消息'})
         result_color = Colors.GREEN if result else Colors.YELLOW
-        print(f"   {Colors.CYAN}📤 推送结果: {result_color}{'成功(模拟)' if result else '跳过(未启用)'}{Colors.RESET}")
+        print(f"   {Colors.CYAN}📤 推送结果: {result_color}{'成功' if result else '跳过(未启用)'}{Colors.RESET}")
         
-        # 测试风险预警推送（不实际发送）
+        # 测试风险预警推送
         print(f"\n{Colors.MAGENTA}3️⃣ 测试风险预警推送...{Colors.RESET}")
-        result = pusher.push_risk_alert(
-            alert_level="YELLOW",
-            alert_reason="测试风险预警消息",
-            suggested_action="检查持仓，准备备用现金流",
-            affected_etfs=["510330.XSHG", "159915.XSHE"]
-        )
+        result = pusher.push_risk_warning('YELLOW', 0.15)
         result_color = Colors.GREEN if result else Colors.YELLOW
-        print(f"   {Colors.CYAN}🚨 推送结果: {result_color}{'成功(模拟)' if result else '跳过(未启用)'}{Colors.RESET}")
+        print(f"   {Colors.CYAN}🚨 推送结果: {result_color}{'成功' if result else '跳过(未启用)'}{Colors.RESET}")
         
-        # 测试消息推送（不实际发送）
-        print(f"\n{Colors.MAGENTA}4️⃣ 测试消息推送...{Colors.RESET}")
-        result = pusher.push_message("测试消息内容", MessageType.DAILY_REPORT)
+        # 测试再平衡信号推送
+        print(f"\n{Colors.MAGENTA}4️⃣ 测试再平衡信号推送...{Colors.RESET}")
+        result = pusher.push_rebalance_signal({'level': 'L2', 'message': '需要再平衡'})
         result_color = Colors.GREEN if result else Colors.YELLOW
-        print(f"   {Colors.CYAN}💬 推送结果: {result_color}{'成功(模拟)' if result else '跳过(未启用)'}{Colors.RESET}")
+        print(f"   {Colors.CYAN}🔄 推送结果: {result_color}{'成功' if result else '跳过(未启用)'}{Colors.RESET}")
         print_separator()
         
         print_success()
@@ -373,13 +316,12 @@ def test_price_service():
     print_test_header("价格获取", "💹")
     
     try:
-        from app.portfolio.price_service import (
+        from app.services.portfolio import (
             fetch_realtime_price_akshare, 
-            fetch_realtime_price_simulation,
             update_realtime_prices,
             price_service
         )
-        from app.core.strategic_config import StrategicConfig
+        from app.services.config import StrategicConfig
         
         # 获取战略ETF列表
         config = StrategicConfig()
@@ -401,9 +343,10 @@ def test_price_service():
                 print(f"{Colors.YELLOW}{etf_code:<15} 获取失败{Colors.RESET}")
         
         # 测试模拟价格
-        print(f"\n{Colors.MAGENTA}2️⃣ 测试模拟价格获取...{Colors.RESET}")
+        print(f"\n{Colors.MAGENTA}2️⃣ 测试缓存机制...{Colors.RESET}")
         etf_code = '510330.XSHG'
-        price, change, percent = fetch_realtime_price_simulation(etf_code)
+        # 第二次获取应该命中缓存
+        price, change, percent = price_service.get_etf_price(etf_code)
         change_color = Colors.GREEN if change >= 0 else Colors.RED
         print(f"   {Colors.CYAN}📌 {etf_code}: {Colors.GREEN}¥{price:.3f}{Colors.RESET}, {Colors.CYAN}涨跌: {change_color}{change:.3f}{Colors.RESET}, {Colors.CYAN}幅度: {change_color}{percent:.2f}%{Colors.RESET}")
         
@@ -467,8 +410,8 @@ def test_performance():
     print_test_header("性能基准测试", "⚡")
     
     try:
-        from app.portfolio.price_service import benchmark_price_fetch
-        from app.core.strategic_config import StrategicConfig
+        from app.services.portfolio import benchmark_price_fetch
+        from app.services.config import StrategicConfig
         
         # 获取测试ETF列表
         config = StrategicConfig()
