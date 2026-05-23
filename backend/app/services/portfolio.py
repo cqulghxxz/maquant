@@ -23,10 +23,10 @@ except ImportError:
 
 class PriceService:
     """价格服务 - 简化为单文件"""
-    
+
     CACHE_DURATION = 30
     ETF_CACHE_DURATION = 60
-    
+
     def __init__(self):
         self.etf_mapping = {
             '159915.XSHE': 'sz159915',
@@ -38,7 +38,7 @@ class PriceService:
             '513500.XSHG': 'sh513500',
         }
         self._price_cache: Dict[str, Tuple[float, float, float, datetime]] = {}
-    
+
     def get_cached_price(self, symbol: str) -> Optional[Tuple[float, float, float]]:
         """从缓存获取价格"""
         if symbol in self._price_cache:
@@ -46,34 +46,34 @@ class PriceService:
             if (datetime.now() - timestamp).total_seconds() < self.CACHE_DURATION:
                 return price, change, percent
         return None
-    
+
     def set_cached_price(self, symbol: str, price: float, change: float, percent: float):
         """设置价格缓存"""
         self._price_cache[symbol] = (price, change, percent, datetime.now())
-    
+
     def get_etf_price(self, symbol: str) -> Tuple[float, float, float]:
         """获取ETF价格（带缓存）"""
         cached = self.get_cached_price(symbol)
         if cached:
             return cached
-        
+
         if symbol not in self.etf_mapping:
             return self._get_mock_price(symbol), 0.0, 0.0
-        
+
         ak_code = self.etf_mapping[symbol]
         price, change, percent = _get_all_etf_prices_cached(ak_code)
-        
+
         if price is not None:
             self.set_cached_price(symbol, price, change, percent)
             return price, change, percent
-        
+
         return self._get_mock_price(symbol), 0.0, 0.0
-    
+
     def get_all_prices_batch(self, symbols: List[str]) -> Dict[str, Tuple[float, float, float]]:
         """批量获取多个ETF价格（并发）"""
         def fetch_one(symbol):
             return symbol, self.get_etf_price(symbol)
-        
+
         with ThreadPoolExecutor(max_workers=4) as executor:
             futures = {executor.submit(fetch_one, s): s for s in symbols}
             results = {}
@@ -81,13 +81,17 @@ class PriceService:
                 symbol, price = f.result()
                 results[symbol] = price
             return results
-    
+
     def _get_mock_price(self, symbol: str) -> float:
         """生成模拟价格"""
         base_prices = {
-            '159915.XSHE': 2.0, '159920.XSHE': 1.2,
-            '510500.XSHG': 5.5, '511260.XSHG': 101.5,
-            '513100.XSHG': 12.8, '510330.XSHG': 9.3, '513500.XSHG': 5.2,
+            '159915.XSHE': 2.0,
+            '159920.XSHE': 1.2,
+            '510500.XSHG': 5.5,
+            '511260.XSHG': 101.5,
+            '513100.XSHG': 12.8,
+            '510330.XSHG': 9.3,
+            '513500.XSHG': 5.2,
         }
         base = base_prices.get(symbol, 10.0)
         return round(base * random.uniform(0.99, 1.01), 3)
@@ -110,12 +114,12 @@ def _fetch_all_etf_data() -> Optional[pd.DataFrame]:
 def _get_all_etf_prices_cached(ak_code: str) -> Tuple[Optional[float], Optional[float], Optional[float]]:
     """从全局缓存获取单个ETF价格（线程安全）"""
     global _global_etf_cache
-    
+
     # 第一次检查缓存（不加锁，快速路径）
     current_time = datetime.now()
     if (_global_etf_cache['data'] is not None and
         _global_etf_cache['timestamp'] is not None and
-        (current_time - _global_etf_cache['timestamp']).total_seconds() < PriceService.ETF_CACHE_DURATION):
+            (current_time - _global_etf_cache['timestamp']).total_seconds() < PriceService.ETF_CACHE_DURATION):
         etf_data = _global_etf_cache['data']
     else:
         # 缓存不存在或已过期，需要更新
@@ -123,7 +127,7 @@ def _get_all_etf_prices_cached(ak_code: str) -> Tuple[Optional[float], Optional[
             # 双重检查：获取锁后再次检查缓存（其他线程可能已更新）
             if (_global_etf_cache['data'] is not None and
                 _global_etf_cache['timestamp'] is not None and
-                (datetime.now() - _global_etf_cache['timestamp']).total_seconds() < PriceService.ETF_CACHE_DURATION):
+                    (datetime.now() - _global_etf_cache['timestamp']).total_seconds() < PriceService.ETF_CACHE_DURATION):
                 etf_data = _global_etf_cache['data']
             else:
                 # 缓存确实过期，重新获取
@@ -132,20 +136,23 @@ def _get_all_etf_prices_cached(ak_code: str) -> Tuple[Optional[float], Optional[
                 if etf_data is not None:
                     _global_etf_cache['data'] = etf_data
                     _global_etf_cache['timestamp'] = datetime.now()
-    
+
     # 查找目标ETF
     if etf_data is not None and not etf_data.empty:
         try:
             result = etf_data[etf_data['代码'] == ak_code]
             if not result.empty:
-                price = result['最新价'].iloc[0] if pd.notna(result['最新价'].iloc[0]) else None
-                change = result['涨跌额'].iloc[0] if pd.notna(result['涨跌额'].iloc[0]) else 0.0
-                percent = result['涨跌幅'].iloc[0] if pd.notna(result['涨跌幅'].iloc[0]) else 0.0
+                price = result['最新价'].iloc[0] if pd.notna(
+                    result['最新价'].iloc[0]) else None
+                change = result['涨跌额'].iloc[0] if pd.notna(
+                    result['涨跌额'].iloc[0]) else 0.0
+                percent = result['涨跌幅'].iloc[0] if pd.notna(
+                    result['涨跌幅'].iloc[0]) else 0.0
                 if price is not None:
                     return float(price), float(change), float(percent)
         except Exception as e:
             logger.debug(f"解析ETF数据失败: {e}")
-    
+
     return None, None, None
 
 
@@ -165,37 +172,37 @@ def fetch_realtime_price_akshare(etf_code: str) -> Tuple[float, float, float]:
 def update_realtime_prices() -> bool:
     """更新实时价格到数据库"""
     from services.database import get_db_connection
-    
+
     try:
         connection = get_db_connection()
         if not connection:
             return False
-        
+
         cursor = connection.cursor()
         cursor.execute("SELECT etf_code FROM strategic_etfs")
         etf_codes = [row[0] for row in cursor.fetchall()]
-        
+
         updated_count = 0
         for etf_code in etf_codes:
             price, change, percent = fetch_realtime_price_akshare(etf_code)
-            
+
             current_time = datetime.now(timezone.utc)
             cursor.execute("""
                 UPDATE strategic_etfs 
                 SET current_price = %s, price_change = %s, change_percent = %s, last_price_update = %s
                 WHERE etf_code = %s
             """, (price, change, percent, current_time, etf_code))
-            
+
             if cursor.rowcount > 0:
                 updated_count += 1
-        
+
         connection.commit()
         cursor.close()
         connection.close()
-        
+
         logger.info(f"实时价格更新完成: {updated_count}/{len(etf_codes)}")
         return True
-        
+
     except Exception as e:
         logger.error(f"实时价格更新失败: {str(e)}")
         return False
@@ -203,42 +210,43 @@ def update_realtime_prices() -> bool:
 
 class PortfolioCalculator:
     """投资组合计算"""
-    
+
     def calculate_all_portfolio_metrics(self):
         """计算所有投资组合的持仓指标"""
         from services.database import get_db_connection
-        
+
         try:
             connection = get_db_connection()
             if not connection:
                 return False
-            
+
             cursor = connection.cursor()
-            cursor.execute("SELECT id FROM strategic_portfolios WHERE status = 'active'")
+            cursor.execute(
+                "SELECT id FROM strategic_portfolios WHERE status = 'active'")
             portfolios = [row[0] for row in cursor.fetchall()]
-            
+
             for portfolio_id in portfolios:
                 self.calculate_portfolio_metrics(portfolio_id)
-            
+
             cursor.close()
             connection.close()
             return True
-            
+
         except Exception as e:
             logger.error(f"计算组合指标失败: {str(e)}")
             return False
-    
+
     def calculate_portfolio_metrics(self, portfolio_id: int):
         """计算指定投资组合的持仓指标"""
         from services.database import get_db_connection
-        
+
         try:
             connection = get_db_connection()
             if not connection:
                 return
-            
+
             cursor = connection.cursor()
-            
+
             # 计算总市值
             cursor.execute("""
                 SELECT COALESCE(SUM(ph.quantity * e.current_price), 0)
@@ -247,16 +255,16 @@ class PortfolioCalculator:
                 WHERE ph.portfolio_id = %s
             """, (portfolio_id,))
             total_value = cursor.fetchone()[0]
-            
+
             # 更新组合市值
             cursor.execute("""
                 UPDATE strategic_portfolios 
                 SET total_value = %s, last_calculated = NOW()
                 WHERE id = %s
             """, (float(total_value), portfolio_id))
-            
+
             cursor.close()
             connection.close()
-            
+
         except Exception as e:
             logger.error(f"计算组合 {portfolio_id} 指标失败: {str(e)}")
