@@ -38,6 +38,7 @@ def print_menu():
     print(f"  {Colors.YELLOW}6.{Colors.RESET} ⏰ 日终监控测试")
     print(f"  {Colors.YELLOW}7.{Colors.RESET} 💬 微信推送测试")
     print(f"  {Colors.YELLOW}8.{Colors.RESET} 💹 价格获取测试")
+    print(f"  {Colors.YELLOW}P.{Colors.RESET} ⚡ 性能基准测试")
     print(f"  {Colors.YELLOW}9.{Colors.RESET} 🏆 运行全部测试")
     print(f"  {Colors.RED}0.{Colors.RESET} 👋 退出")
     print(f"{Colors.BOLD}{Colors.CYAN}{'=' * 68}{Colors.RESET}\n")
@@ -454,10 +455,37 @@ def run_test_by_option(option):
         test_wechat_pusher()
     elif option == '8':
         test_price_service()
+    elif option in ['p', 'P']:
+        test_performance()
     elif option == '9':
         run_all_tests()
     else:
         print(f"\n{Colors.BOLD}{Colors.RED}❌ 无效选项: {option}{Colors.RESET}\n")
+
+def test_performance():
+    """性能基准测试"""
+    print_test_header("性能基准测试", "⚡")
+    
+    try:
+        from app.portfolio.price_service import benchmark_price_fetch
+        from app.core.strategic_config import StrategicConfig
+        
+        # 获取测试ETF列表
+        config = StrategicConfig()
+        etf_codes = [asset.etf_code for asset in config.get_strategic_assets()]
+        
+        print(f"{Colors.MAGENTA}📊 测试目标: {Colors.BOLD}{len(etf_codes)} 个ETF{Colors.RESET}")
+        print(f"{Colors.CYAN}ETF列表: {', '.join(etf_codes)}{Colors.RESET}\n")
+        
+        # 运行性能测试
+        benchmark_price_fetch(etf_codes, iterations=3)
+        
+        print_success()
+        
+    except Exception as e:
+        print_error()
+        print(f"{Colors.RED}错误信息: {e}{Colors.RESET}")
+        traceback.print_exc()
 
 def main():
     """主入口"""
@@ -474,7 +502,7 @@ def main():
         print_menu()
         
         try:
-            choice = input(f"{Colors.BOLD}{Colors.CYAN}请输入测试选项 [0-9]: {Colors.RESET}").strip()
+            choice = input(f"{Colors.BOLD}{Colors.CYAN}请输入测试选项 [0-9] 或 P: {Colors.RESET}").strip()
             
             if choice == '0':
                 print(f"\n{Colors.BOLD}{Colors.YELLOW}👋 退出测试工具{Colors.RESET}\n")

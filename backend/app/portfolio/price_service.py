@@ -3,8 +3,9 @@ import logging
 import time
 import random
 import pandas as pd
-from typing import Optional, Tuple
+from typing import Optional, Tuple, Dict, List
 from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from .calculator import calculate_all_portfolio_metrics
 
 logger = logging.getLogger(__name__)
@@ -21,6 +22,9 @@ except (ImportError, Exception) as e:
 class PriceService:
     """价格服务 - 属于组合管理领域"""
     
+    # 缓存配置
+    CACHE_DURATION = 30  # 缓存有效期（秒）
+    
     def __init__(self):
         self.etf_mapping = {
             '159915.XSHE': 'sz159915',  # 易方达创业板ETF
@@ -32,8 +36,29 @@ class PriceService:
             '513500.XSHG': 'sh513500',  # 博时标普500ETF
         }
         
-    def get_etf_price_with_change(self, symbol: str, max_retries: int = 2) -> Tuple[Optional[float], Optional[float], Optional[float]]:
-        """获取 ETF 价格和涨跌幅"""
+        # 价格缓存：{symbol: (price, change, percent, timestamp)}
+        self._price_cache: Dict[str, Tuple[float, float, float, datetime]] = {}
+        
+    def get_cached_price(self, symbol: str) -> Optional[Tuple[float, float, float]]:
+        """从缓存获取价格（如果未过期）"""
+        if symbol in self._price_cache:
+            price, change, percent, timestamp = self._price_cache[symbol]
+            if (datetime.now() - timestamp).total_seconds() < self.CACHE_DURATION:
+                return price, change, percent
+        return None
+    
+    def set_cached_price(self, symbol: str, price: float, change: float, percent: float):
+        """设置价格缓存"""
+        self._price_cache[symbol] = (price, change, percent, datetime.now())
+        
+    def get_etf_price_with_change(self, symbol: str, max_retries: int = 1) -> Tuple[Optional[float], Optional[float], Optional[float]]:
+        """获取 ETF 价格和涨跌幅（带缓存）"""
+        # 检查缓存
+        cached = self.get_cached_price(symbol)
+        if cached:
+            logger.debug(f"从缓存获取 {symbol}: {cached[0]}")
+            return cached
+            
         if symbol not in self.etf_mapping:
             logger.warning(f"未知的 ETF 代码: {symbol}")
             mock_price = self._get_mock_price(symbol)
@@ -41,61 +66,54 @@ class PriceService:
             
         ak_code = self.etf_mapping[symbol]
         
+        # 减少重试次数，缩短等待时间
         for attempt in range(max_retries):
             try:
-                # 方法1: 使用 fund_etf_category_sina 获取实时价格和涨跌幅
-                price, change, percent = self._get_from_category_sina(ak_code)
+                # 优先使用全局ETF数据（一次获取所有）
+                price, change, percent = self._get_from_global_cache(ak_code)
                 if price is not None:
-                    logger.info(f"AKShare获取价格成功 {symbol}: {price}")
+                    logger.info(f"获取价格成功 {symbol}: {price}")
+                    self.set_cached_price(symbol, price, change, percent)
                     return price, change, percent
-                    
-                # 方法2: 使用 fund_etf_hist_sina 获取最新收盘价
-                price = self._get_from_hist_sina(ak_code)
-                if price is not None:
-                    logger.info(f"AKShare获取价格成功 {symbol}: {price}")
-                    return price, 0.0, 0.0  # 历史数据没有实时涨跌幅
                     
             except Exception as e:
                 logger.debug(f"尝试 {attempt + 1} 失败 {symbol}: {e}")
                 
             if attempt < max_retries - 1:
-                wait_time = random.uniform(1, 3)
-                logger.info(f"等待 {wait_time:.1f}秒后重试 {symbol}...")
+                # 缩短等待时间：0.5-1秒
+                wait_time = random.uniform(0.5, 1)
                 time.sleep(wait_time)
         
         # 所有尝试都失败，返回模拟价格
         mock_price = self._get_mock_price(symbol)
-        logger.info(f"AKShare获取价格失败 {symbol}，使用模拟价格: {mock_price}")
+        logger.info(f"获取价格失败 {symbol}，使用模拟价格: {mock_price}")
         return mock_price, 0.0, 0.0
     
-    def _get_from_category_sina(self, ak_code: str) -> Tuple[Optional[float], Optional[float], Optional[float]]:
-        """从 fund_etf_category_sina 获取实时价格和涨跌幅"""
-        try:
-            etf_data = ak.fund_etf_category_sina(symbol='ETF基金')
-            if not etf_data.empty:
-                result = etf_data[etf_data['代码'] == ak_code]
-                if not result.empty:
-                    price = result['最新价'].iloc[0] if '最新价' in result.columns and pd.notna(result['最新价'].iloc[0]) else None
-                    change = result['涨跌额'].iloc[0] if '涨跌额' in result.columns and pd.notna(result['涨跌额'].iloc[0]) else 0.0
-                    percent = result['涨跌幅'].iloc[0] if '涨跌幅' in result.columns and pd.notna(result['涨跌幅'].iloc[0]) else 0.0
-                    
-                    if price is not None:
-                        return float(price), float(change), float(percent)
-        except Exception as e:
-            logger.debug(f"fund_etf_category_sina 失败: {e}")
-        return None, None, None
+    def _get_from_global_cache(self, ak_code: str) -> Tuple[Optional[float], Optional[float], Optional[float]]:
+        """从全局ETF缓存获取价格（一次获取所有）"""
+        return _get_all_etf_prices_cached(ak_code)
     
-    def _get_from_hist_sina(self, ak_code: str) -> Optional[float]:
-        """从 fund_etf_hist_sina 获取最新收盘价"""
-        try:
-            hist_data = ak.fund_etf_hist_sina(symbol=ak_code)
-            if not hist_data.empty and 'close' in hist_data.columns:
-                latest_price = hist_data['close'].iloc[-1]
-                if pd.notna(latest_price):
-                    return float(latest_price)
-        except Exception as e:
-            logger.debug(f"fund_etf_hist_sina 失败: {e}")
-        return None
+    def get_all_etf_prices_batch(self, symbols: List[str]) -> Dict[str, Tuple[float, float, float]]:
+        """批量获取多个ETF价格（并发优化）"""
+        results = {}
+        
+        def fetch_one(symbol: str) -> Tuple[str, Tuple[float, float, float]]:
+            price, change, percent = self.get_etf_price_with_change(symbol)
+            return symbol, (price or 0.0, change or 0.0, percent or 0.0)
+        
+        # 使用线程池并发获取
+        with ThreadPoolExecutor(max_workers=4) as executor:
+            futures = {executor.submit(fetch_one, symbol): symbol for symbol in symbols}
+            for future in as_completed(futures):
+                try:
+                    symbol, price_data = future.result()
+                    results[symbol] = price_data
+                except Exception as e:
+                    symbol = futures[future]
+                    logger.error(f"获取 {symbol} 失败: {e}")
+                    results[symbol] = (0.0, 0.0, 0.0)
+        
+        return results
     
     def _get_mock_price(self, symbol: str) -> float:
         """生成模拟价格"""
@@ -113,6 +131,61 @@ class PriceService:
 
 # 全局实例
 price_service = PriceService()
+
+# ========== 全局ETF数据缓存（关键优化） ==========
+_global_etf_data_cache = {
+    'data': None,
+    'timestamp': None
+}
+_ETF_CACHE_DURATION = 60  # 全局缓存有效期（秒）
+
+def _fetch_all_etf_data_from_akshare() -> Optional[pd.DataFrame]:
+    """从AKShare获取所有ETF数据（全局获取一次）"""
+    try:
+        logger.info("正在从AKShare获取所有ETF数据...")
+        etf_data = ak.fund_etf_category_sina(symbol='ETF基金')
+        logger.info(f"成功获取ETF数据，共 {len(etf_data)} 条记录")
+        return etf_data
+    except Exception as e:
+        logger.error(f"获取ETF数据失败: {e}")
+        return None
+
+def _get_all_etf_prices_cached(ak_code: str) -> Tuple[Optional[float], Optional[float], Optional[float]]:
+    """从全局缓存获取单个ETF价格（避免重复请求）"""
+    global _global_etf_data_cache
+    
+    current_time = datetime.now()
+    
+    # 检查全局缓存是否有效
+    if (_global_etf_data_cache['data'] is not None and 
+        _global_etf_data_cache['timestamp'] is not None and
+        (current_time - _global_etf_data_cache['timestamp']).total_seconds() < _ETF_CACHE_DURATION):
+        
+        logger.debug(f"使用全局缓存数据（共 {len(_global_etf_data_cache['data'])} 条）")
+        etf_data = _global_etf_data_cache['data']
+    else:
+        # 缓存过期，重新获取
+        logger.info("全局缓存已过期，重新获取ETF数据...")
+        etf_data = _fetch_all_etf_data_from_akshare()
+        if etf_data is not None:
+            _global_etf_data_cache['data'] = etf_data
+            _global_etf_data_cache['timestamp'] = current_time
+    
+    # 从数据中查找目标ETF
+    if etf_data is not None and not etf_data.empty:
+        try:
+            result = etf_data[etf_data['代码'] == ak_code]
+            if not result.empty:
+                price = result['最新价'].iloc[0] if '最新价' in result.columns and pd.notna(result['最新价'].iloc[0]) else None
+                change = result['涨跌额'].iloc[0] if '涨跌额' in result.columns and pd.notna(result['涨跌额'].iloc[0]) else 0.0
+                percent = result['涨跌幅'].iloc[0] if '涨跌幅' in result.columns and pd.notna(result['涨跌幅'].iloc[0]) else 0.0
+                
+                if price is not None:
+                    return float(price), float(change), float(percent)
+        except Exception as e:
+            logger.debug(f"解析ETF数据失败: {e}")
+    
+    return None, None, None
 
 def fetch_realtime_price_akshare(etf_code):
     """
@@ -138,7 +211,8 @@ def fetch_realtime_price_simulation(etf_code):
             '510500.XSHG': 5.5,
             '511260.XSHG': 101.5,
             '513100.XSHG': 12.8,
-            '510330.XSHG': 9.3
+            '510330.XSHG': 9.3,
+            '513500.XSHG': 5.2,
         }
         base_price = base_prices.get(etf_code, 10.0)
         # 在基础价格附近随机波动
@@ -235,3 +309,76 @@ def update_realtime_prices():
     except Exception as e:
         logger.error(f"实时价格更新失败: {str(e)}")
         return False
+
+def benchmark_price_fetch(etf_codes: List[str], iterations: int = 3) -> Dict:
+    """
+    性能基准测试
+    
+    Args:
+        etf_codes: ETF代码列表
+        iterations: 测试迭代次数
+        
+    Returns:
+        性能统计结果
+    """
+    print("\n" + "=" * 60)
+    print("        性能基准测试")
+    print("=" * 60)
+    
+    # 测试单次获取（串行）
+    print(f"\n1️⃣ 测试串行获取 {len(etf_codes)} 个ETF...")
+    serial_times = []
+    for i in range(iterations):
+        start = time.time()
+        for etf_code in etf_codes:
+            fetch_realtime_price_akshare(etf_code)
+        elapsed = time.time() - start
+        serial_times.append(elapsed)
+        print(f"   第 {i+1} 次: {elapsed:.2f}秒")
+    
+    avg_serial = sum(serial_times) / len(serial_times)
+    print(f"   平均耗时: {avg_serial:.2f}秒")
+    
+    # 测试批量获取（并发）
+    print(f"\n2️⃣ 测试批量获取（并发）...")
+    batch_times = []
+    for i in range(iterations):
+        start = time.time()
+        results = price_service.get_all_etf_prices_batch(etf_codes)
+        elapsed = time.time() - start
+        batch_times.append(elapsed)
+        print(f"   第 {i+1} 次: {elapsed:.2f}秒")
+    
+    avg_batch = sum(batch_times) / len(batch_times)
+    print(f"   平均耗时: {avg_batch:.2f}秒")
+    
+    # 缓存测试
+    print(f"\n3️⃣ 测试缓存命中...")
+    cache_times = []
+    for i in range(iterations):
+        start = time.time()
+        for etf_code in etf_codes:
+            fetch_realtime_price_akshare(etf_code)  # 应该命中缓存
+        elapsed = time.time() - start
+        cache_times.append(elapsed)
+        print(f"   第 {i+1} 次: {elapsed:.4f}秒")
+    
+    avg_cache = sum(cache_times) / len(cache_times)
+    print(f"   平均耗时: {avg_cache:.4f}秒")
+    
+    # 总结
+    print(f"\n" + "=" * 60)
+    print(f"        性能总结")
+    print(f"=" * 60)
+    print(f"📊 串行获取: {avg_serial:.2f}秒")
+    print(f"🚀 批量并发: {avg_batch:.2f}秒 (提升 {(avg_serial/avg_batch):.1f}x)")
+    print(f"💾 缓存命中: {avg_cache:.4f}秒 (提升 {(avg_serial/avg_cache):.0f}x)")
+    print("=" * 60 + "\n")
+    
+    return {
+        'serial_avg': avg_serial,
+        'batch_avg': avg_batch,
+        'cache_avg': avg_cache,
+        'speedup_batch': avg_serial / avg_batch,
+        'speedup_cache': avg_serial / avg_cache
+    }
