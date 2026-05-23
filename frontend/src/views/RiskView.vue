@@ -58,62 +58,21 @@
     <!-- 风险概览卡片 -->
     <el-row :gutter="20" class="risk-overview">
       <el-col :span="6">
-        <el-card class="risk-card">
-          <div class="risk-content">
-            <div class="risk-icon high-risk">
-              <el-icon><Warning /></el-icon>
-            </div>
-            <div class="risk-info">
-              <div class="risk-value">{{ highRiskCount }}</div>
-              <div class="risk-label">高风险资产</div>
-            </div>
-          </div>
-        </el-card>
+        <RiskCard :value="highRiskCount" label="高风险资产" type="high-risk" :icon="Warning" />
       </el-col>
       <el-col :span="6">
-        <el-card class="risk-card">
-          <div class="risk-content">
-            <div class="risk-icon medium-risk">
-              <el-icon><InfoFilled /></el-icon>
-            </div>
-            <div class="risk-info">
-              <div class="risk-value">{{ mediumRiskCount }}</div>
-              <div class="risk-label">中风险资产</div>
-            </div>
-          </div>
-        </el-card>
+        <RiskCard :value="mediumRiskCount" label="中风险资产" type="medium-risk" :icon="InfoFilled" />
       </el-col>
       <el-col :span="6">
-        <el-card class="risk-card">
-          <div class="risk-content">
-            <div class="risk-icon low-risk">
-              <el-icon><SuccessFilled /></el-icon>
-            </div>
-            <div class="risk-info">
-              <div class="risk-value">{{ lowRiskCount }}</div>
-              <div class="risk-label">低风险资产</div>
-            </div>
-          </div>
-        </el-card>
+        <RiskCard :value="lowRiskCount" label="低风险资产" type="low-risk" :icon="SuccessFilled" />
       </el-col>
       <el-col :span="6">
-        <el-card class="risk-card">
-          <div class="risk-content">
-            <div class="risk-icon total-risk">
-              <el-icon><TrendCharts /></el-icon>
-            </div>
-            <div class="risk-info">
-              <div class="risk-value">{{ totalRiskEvents }}</div>
-              <div class="risk-label">风险事件总数</div>
-            </div>
-          </div>
-        </el-card>
+        <RiskCard :value="totalRiskEvents" label="风险事件总数" type="total-risk" :icon="TrendCharts" />
       </el-col>
     </el-row>
 
-    <!-- 多层次风控法典 - 系统免疫系统 -->
+    <!-- 多层次风控法典 -->
     <el-card header="多层次风控法典" class="multi-level-risk-control">
-      <!-- 组合整体回撤预警 -->
       <el-row :gutter="20" class="drawdown-warning">
         <el-col :span="8">
           <el-card shadow="hover">
@@ -162,88 +121,41 @@
         </el-col>
       </el-row>
 
-      <!-- 极端情况安全阀 -->
       <el-card header="极端情况安全阀" class="safety-valves" style="margin-top: 20px;">
         <el-row :gutter="20">
           <el-col :span="8">
-            <el-card shadow="hover" class="valve-card">
-              <template #header>
-                <span style="color: #ff4d4f; font-weight: bold;">泡沫止盈阀</span>
-              </template>
-              <div class="valve-content">
-                <p><strong>触发条件：</strong></p>
-                <ul>
-                  <li>涨幅 > 80%（自上次年度再平衡）</li>
-                  <li>PE-TTM分位数 > 历史90%</li>
-                </ul>
-                <p><strong>规定动作：</strong></p>
-                <p style="color: #ff4d4f;">阶梯式止盈：权重降至目标75%</p>
-                <el-button 
-                  v-if="bubbleValveTriggered" 
-                  type="danger" 
-                  size="small" 
-                  @click="executeBubbleValve"
-                >
-                  执行止盈
-                </el-button>
-              </div>
-            </el-card>
+            <ValveCard
+              title="泡沫止盈阀"
+              :conditions="['涨幅 > 80%（自上次年度再平衡）', 'PE-TTM分位数 > 历史90%']"
+              action="阶梯式止盈：权重降至目标75%"
+              :triggered="bubbleValveTriggered"
+              button-text="执行止盈"
+              @execute="executeBubbleValve"
+            />
           </el-col>
-          
           <el-col :span="8">
-            <el-card shadow="hover" class="valve-card">
-              <template #header>
-                <span style="color: #ff4d4f; font-weight: bold;">基本面止损阀</span>
-              </template>
-              <div class="valve-content">
-                <p><strong>触发条件：</strong></p>
-                <ul>
-                  <li>地缘政治/退市风险</li>
-                  <li>指数编制规则重大变更</li>
-                  <li>基金规模持续萎缩</li>
-                </ul>
-                <p><strong>规定动作：</strong></p>
-                <p style="color: #ff4d4f;">无条件置换：清空持仓</p>
-                <el-button 
-                  v-if="fundamentalValveTriggered" 
-                  type="danger" 
-                  size="small" 
-                  @click="executeFundamentalValve"
-                >
-                  执行止损
-                </el-button>
-              </div>
-            </el-card>
+            <ValveCard
+              title="基本面止损阀"
+              :conditions="['地缘政治/退市风险', '指数编制规则重大变更', '基金规模持续萎缩']"
+              action="无条件置换：清空持仓"
+              :triggered="fundamentalValveTriggered"
+              button-text="执行止损"
+              @execute="executeFundamentalValve"
+            />
           </el-col>
-          
           <el-col :span="8">
-            <el-card shadow="hover" class="valve-card">
-              <template #header>
-                <span style="color: #ff4d4f; font-weight: bold;">流动性减仓阀</span>
-              </template>
-              <div class="valve-content">
-                <p><strong>触发条件：</strong></p>
-                <ul>
-                  <li>回撤 > 40%</li>
-                  <li>半数ETF成交量持续低迷</li>
-                </ul>
-                <p><strong>规定动作：</strong></p>
-                <p style="color: #ff4d4f;">战略性减仓：权益仓位90%→70%</p>
-                <el-button 
-                  v-if="liquidityValveTriggered" 
-                  type="danger" 
-                  size="small" 
-                  @click="executeLiquidityValve"
-                >
-                  执行减仓
-                </el-button>
-              </div>
-            </el-card>
+            <ValveCard
+              title="流动性减仓阀"
+              :conditions="['回撤 > 40%', '半数ETF成交量持续低迷']"
+              action="战略性减仓：权益仓位90%→70%"
+              :triggered="liquidityValveTriggered"
+              button-text="执行减仓"
+              @execute="executeLiquidityValve"
+            />
           </el-col>
         </el-row>
       </el-card>
 
-      <!-- 定投纪律与返场机制 -->
       <el-card header="定投纪律与返场机制" class="investment-discipline" style="margin-top: 20px;">
         <el-row :gutter="20">
           <el-col :span="12">
@@ -286,7 +198,7 @@
       </el-card>
     </el-card>
 
-    <!-- 极度风险控制 - 阈值再平衡 -->
+    <!-- 极度风险控制 -->
     <el-card header="极度风险控制" class="extreme-risk-control">
       <el-alert
         v-if="hasThresholdBreach"
@@ -358,84 +270,19 @@
 
     <!-- 权重偏离监控 -->
     <el-card header="权重偏离监控" class="deviation-monitor">
-      <el-table :data="deviationData" style="width: 100%">
-        <el-table-column prop="etfCode" label="ETF代码" width="120" />
-        <el-table-column prop="etfName" label="资产名称" />
-        <el-table-column label="当前权重" width="120">
-          <template #default="{ row }">
-            {{ (row.currentWeight * 100).toFixed(1) }}%
-          </template>
-        </el-table-column>
-        <el-table-column label="目标权重" width="120">
-          <template #default="{ row }">
-            {{ (row.targetWeight * 100).toFixed(1) }}%
-          </template>
-        </el-table-column>
-        <el-table-column label="偏离幅度" width="120">
-          <template #default="{ row }">
-            <span :class="getDeviationClass(row.deviation)">
-              {{ (row.deviation * 100).toFixed(1) }}%
-            </span>
-          </template>
-        </el-table-column>
-        <el-table-column label="容忍区间" width="150">
-          <template #default="{ row }">
-            {{ (row.minWeight * 100).toFixed(1) }}% - {{ (row.maxWeight * 100).toFixed(1) }}%
-          </template>
-        </el-table-column>
-        <el-table-column label="风险状态" width="120">
-          <template #default="{ row }">
-            <el-tag :type="getRiskType(row.deviation)" size="small">
-              {{ getRiskStatus(row.deviation) }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作">
-          <template #default="{ row }">
-            <el-button 
-              v-if="Math.abs(row.deviation) > 0.05" 
-              type="primary" 
-              size="small"
-              @click="handleRebalance(row)"
-            >
-              立即再平衡
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+      <DeviationTable
+        :data="deviationData"
+        @rebalance="handleRebalance"
+      />
     </el-card>
 
     <!-- 风险警报 -->
     <el-card header="风险警报" class="risk-alerts">
-      <el-timeline>
-        <el-timeline-item
-          v-for="(alert, index) in riskAlerts"
-          :key="index"
-          :timestamp="alert.timestamp"
-          :type="getAlertType(alert.level)"
-          placement="top"
-        >
-          <el-card shadow="hover">
-            <template #header>
-              <div class="alert-header">
-                <span class="alert-title">{{ alert.title }}</span>
-                <el-tag :type="getAlertType(alert.level)" size="small">
-                  {{ alert.level }}
-                </el-tag>
-              </div>
-            </template>
-            <p>{{ alert.description }}</p>
-            <div class="alert-actions">
-              <el-button type="primary" size="small" @click="handleAlertAction(alert)">
-                查看详情
-              </el-button>
-              <el-button size="small" @click="markAsRead(alert)">
-                标记已读
-              </el-button>
-            </div>
-          </el-card>
-        </el-timeline-item>
-      </el-timeline>
+      <AlertTimeline
+        :alerts="riskAlerts"
+        @view="handleAlertAction"
+        @markRead="markAsRead"
+      />
     </el-card>
 
     <!-- 操作审计日志 -->
@@ -479,41 +326,25 @@
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Warning, InfoFilled, SuccessFilled, TrendCharts } from '@element-plus/icons-vue'
+import RiskCard from '@/components/RiskCard.vue'
+import ValveCard from '@/components/ValveCard.vue'
+import DeviationTable from '@/components/DeviationTable.vue'
+import AlertTimeline from '@/components/AlertTimeline.vue'
 
-// 风控阀管理相关数据
 const activeValveTab = ref('bubble')
+const portfolioDrawdown = ref(0.12)
 
-// 多层次风控法典相关数据
-const portfolioDrawdown = ref(0.12) // 模拟12%回撤
-
-// 回撤预警规则
 const drawdownRules = ref([
-  {
-    level: '黄色预警',
-    threshold: '>15%',
-    thresholdValue: 0.15,
-    action: '检查持仓，准备备用现金流，审视风控规则',
-    tagType: 'warning'
-  },
-  {
-    level: '橙色预警',
-    threshold: '>25%',
-    thresholdValue: 0.25,
-    action: '严格执行阈值再平衡，定投金额上浮50%',
-    tagType: 'warning'
-  }
+  { level: '黄色预警', threshold: '>15%', thresholdValue: 0.15, action: '检查持仓，准备备用现金流，审视风控规则', tagType: 'warning' },
+  { level: '橙色预警', threshold: '>25%', thresholdValue: 0.25, action: '严格执行阈值再平衡，定投金额上浮50%', tagType: 'warning' }
 ])
 
-// 安全阀状态
 const bubbleValveTriggered = ref(false)
 const fundamentalValveTriggered = ref(false)
 const liquidityValveTriggered = ref(false)
-
-// 定投纪律状态
 const smartInvestmentTriggered = ref(true)
 const canReturnToMarket = ref(false)
 
-// 回撤相关计算方法
 const getDrawdownClass = (drawdown: number) => {
   if (drawdown > 0.25) return 'drawdown-critical'
   if (drawdown > 0.15) return 'drawdown-warning'
@@ -532,324 +363,100 @@ const getDrawdownStatusClass = (drawdown: number) => {
   return 'status-normal'
 }
 
-// 安全阀操作方法
 const executeBubbleValve = () => {
-  ElMessageBox.confirm('确定执行泡沫止盈阀操作吗？', '确认止盈', {
-    type: 'warning'
-  }).then(() => {
-    ElMessage.success('泡沫止盈阀已执行：权重降至目标75%')
-  })
+  ElMessageBox.confirm('确定执行泡沫止盈阀操作吗？', '确认止盈', { type: 'warning' })
+    .then(() => ElMessage.success('泡沫止盈阀已执行：权重降至目标75%'))
 }
 
 const executeFundamentalValve = () => {
-  ElMessageBox.confirm('确定执行基本面止损阀操作吗？', '确认止损', {
-    type: 'warning'
-  }).then(() => {
-    ElMessage.success('基本面止损阀已执行：无条件置换持仓')
-  })
+  ElMessageBox.confirm('确定执行基本面止损阀操作吗？', '确认止损', { type: 'warning' })
+    .then(() => ElMessage.success('基本面止损阀已执行：无条件置换持仓'))
 }
 
 const executeLiquidityValve = () => {
-  ElMessageBox.confirm('确定执行流动性减仓阀操作吗？', '确认减仓', {
-    type: 'warning'
-  }).then(() => {
-    ElMessage.success('流动性减仓阀已执行：权益仓位90%→70%')
-  })
+  ElMessageBox.confirm('确定执行流动性减仓阀操作吗？', '确认减仓', { type: 'warning' })
+    .then(() => ElMessage.success('流动性减仓阀已执行：权益仓位90%→70%'))
 }
 
 const executeReturnToMarket = () => {
-  ElMessageBox.confirm('确定执行返场机制吗？', '确认返场', {
-    type: 'success'
-  }).then(() => {
-    ElMessage.success('返场机制已执行：仓位逐步复位')
-  })
+  ElMessageBox.confirm('确定执行返场机制吗？', '确认返场', { type: 'success' })
+    .then(() => ElMessage.success('返场机制已执行：仓位逐步复位'))
 }
 
-// 极度风险控制相关数据
-const hasThresholdBreach = computed(() => {
-  return deviationData.value.some(item => 
-    item.currentWeight < item.minWeight || item.currentWeight > item.maxWeight
-  )
-})
+const hasThresholdBreach = computed(() => deviationData.value.some(item => 
+  item.currentWeight < item.minWeight || item.currentWeight > item.maxWeight
+))
 
-const thresholdBreachCount = computed(() => {
-  return deviationData.value.filter(item => 
-    item.currentWeight < item.minWeight || item.currentWeight > item.maxWeight
-  ).length
-})
+const thresholdBreachCount = computed(() => deviationData.value.filter(item => 
+  item.currentWeight < item.minWeight || item.currentWeight > item.maxWeight
+).length)
 
-const thresholdBreachAssets = computed(() => {
-  return deviationData.value.filter(item => 
-    item.currentWeight < item.minWeight || item.currentWeight > item.maxWeight
-  )
-})
+const thresholdBreachAssets = computed(() => deviationData.value.filter(item => 
+  item.currentWeight < item.minWeight || item.currentWeight > item.maxWeight
+))
 
-// 极度风险控制方法
 const executeThresholdRebalance = () => {
   ElMessageBox.confirm(
-    '确定要执行阈值再平衡操作吗？\n\n' +
-    '⚠️ 此操作将：\n' +
-    '• 触发紧急风险控制机制\n' + 
-    '• 将偏离资产精确调整至目标权重\n' +
-    '• 当期投入资金设置为0元\n' +
-    '• 生成详细操作清单',
+    '确定要执行阈值再平衡操作吗？<br><br>⚠️ 此操作将：<br>• 触发紧急风险控制机制<br>• 将偏离资产精确调整至目标权重<br>• 当期投入资金设置为0元<br>• 生成详细操作清单',
     '确认阈值再平衡',
-    {
-      confirmButtonText: '立即执行',
-      cancelButtonText: '取消',
-      type: 'warning',
-      dangerouslyUseHTMLString: true
-    }
+    { confirmButtonText: '立即执行', cancelButtonText: '取消', type: 'warning', dangerouslyUseHTMLString: true }
   ).then(() => {
-    // 模拟阈值再平衡操作
     ElMessage.success('阈值再平衡操作已触发，正在生成操作清单...')
-    
-    // 这里可以调用后端API执行真正的阈值再平衡
-    setTimeout(() => {
-      ElMessage.success('阈值再平衡操作完成！偏离资产已调整至目标权重')
-    }, 2000)
-  }).catch(() => {
-    ElMessage.info('已取消阈值再平衡操作')
-  })
+    setTimeout(() => ElMessage.success('阈值再平衡操作完成！偏离资产已调整至目标权重'), 2000)
+  }).catch(() => ElMessage.info('已取消阈值再平衡操作'))
 }
 
-const refreshRiskStatus = () => {
-  ElMessage.info('风险状态已刷新')
-  // 这里可以调用API重新获取风险数据
-}
+const refreshRiskStatus = () => ElMessage.info('风险状态已刷新')
 
-// 权重偏离数据
 const deviationData = ref([
-  {
-    etfCode: '510330.XSHG',
-    etfName: '沪深300ETF',
-    currentWeight: 0.28,
-    targetWeight: 0.30,
-    minWeight: 0.25,
-    maxWeight: 0.35,
-    deviation: -0.02
-  },
-  {
-    etfCode: '159915.XSHE',
-    etfName: '创业板ETF',
-    currentWeight: 0.22,
-    targetWeight: 0.20,
-    minWeight: 0.14,
-    maxWeight: 0.26,
-    deviation: 0.02
-  },
-  {
-    etfCode: '510500.XSHG',
-    etfName: '中证500ETF',
-    currentWeight: 0.13,
-    targetWeight: 0.15,
-    minWeight: 0.10,
-    maxWeight: 0.20,
-    deviation: -0.02
-  },
-  {
-    etfCode: '513100.XSHG',
-    etfName: '纳指ETF',
-    currentWeight: 0.16,
-    targetWeight: 0.15,
-    minWeight: 0.09,
-    maxWeight: 0.21,
-    deviation: 0.01
-  },
-  {
-    etfCode: '159920.XSHE',
-    etfName: '恒生ETF',
-    currentWeight: 0.11,
-    targetWeight: 0.10,
-    minWeight: 0.05,
-    maxWeight: 0.15,
-    deviation: 0.01
-  },
-  {
-    etfCode: '511260.XSHG',
-    etfName: '国债ETF',
-    currentWeight: 0.10,
-    targetWeight: 0.10,
-    minWeight: 0.07,
-    maxWeight: 0.13,
-    deviation: 0.00
-  }
+  { etfCode: '510330.XSHG', etfName: '沪深300ETF', currentWeight: 0.28, targetWeight: 0.30, minWeight: 0.25, maxWeight: 0.35, deviation: -0.02 },
+  { etfCode: '159915.XSHE', etfName: '创业板ETF', currentWeight: 0.22, targetWeight: 0.20, minWeight: 0.14, maxWeight: 0.26, deviation: 0.02 },
+  { etfCode: '510500.XSHG', etfName: '中证500ETF', currentWeight: 0.13, targetWeight: 0.15, minWeight: 0.10, maxWeight: 0.20, deviation: -0.02 },
+  { etfCode: '513100.XSHG', etfName: '纳指ETF', currentWeight: 0.16, targetWeight: 0.15, minWeight: 0.09, maxWeight: 0.21, deviation: 0.01 },
+  { etfCode: '159920.XSHE', etfName: '恒生ETF', currentWeight: 0.11, targetWeight: 0.10, minWeight: 0.05, maxWeight: 0.15, deviation: 0.01 },
+  { etfCode: '511260.XSHG', etfName: '国债ETF', currentWeight: 0.10, targetWeight: 0.10, minWeight: 0.07, maxWeight: 0.13, deviation: 0.00 }
 ])
 
-// 风险警报数据
 const riskAlerts = ref([
-  {
-    id: 1,
-    title: '权重偏离预警',
-    description: '沪深300ETF权重已接近容忍区间下限',
-    level: '中等',
-    timestamp: '2024-01-15 14:30:25',
-    read: false
-  },
-  {
-    id: 2,
-    title: '再平衡操作完成',
-    description: '季度定投再平衡操作已成功执行',
-    level: '信息',
-    timestamp: '2024-01-10 09:15:30',
-    read: true
-  },
-  {
-    id: 3,
-    title: '网格策略破网',
-    description: '创业板ETF网格策略已破网，持仓已合并回主组合',
-    level: '警告',
-    timestamp: '2024-01-05 16:45:12',
-    read: false
-  }
+  { id: 1, title: '权重偏离预警', description: '沪深300ETF权重已接近容忍区间下限', level: '中等', timestamp: '2024-01-15 14:30:25', read: false },
+  { id: 2, title: '再平衡操作完成', description: '季度定投再平衡操作已成功执行', level: '信息', timestamp: '2024-01-10 09:15:30', read: true },
+  { id: 3, title: '网格策略破网', description: '创业板ETF网格策略已破网，持仓已合并回主组合', level: '警告', timestamp: '2024-01-05 16:45:12', read: false }
 ])
 
-// 审计日志数据
 const auditLogs = ref([
-  {
-    id: 1,
-    timestamp: '2024-01-15 14:30:25',
-    operation: '再平衡',
-    user: '系统',
-    details: '执行阈值再平衡操作，调整沪深300ETF持仓',
-    status: '成功'
-  },
-  {
-    id: 2,
-    timestamp: '2024-01-10 09:15:30',
-    operation: '定投',
-    user: '系统',
-    details: '执行季度定投再平衡，投入资金7500元',
-    status: '成功'
-  },
-  {
-    id: 3,
-    timestamp: '2024-01-05 16:45:12',
-    operation: '网格交易',
-    user: '系统',
-    details: '创业板ETF网格策略破网，持仓合并回主组合',
-    status: '成功'
-  },
-  {
-    id: 4,
-    timestamp: '2024-01-01 10:00:00',
-    operation: '配置修改',
-    user: '管理员',
-    details: '修改战略资产配置权重',
-    status: '成功'
-  }
+  { id: 1, timestamp: '2024-01-15 14:30:25', operation: '再平衡', user: '系统', details: '执行阈值再平衡操作，调整沪深300ETF持仓', status: '成功' },
+  { id: 2, timestamp: '2024-01-10 09:15:30', operation: '定投', user: '系统', details: '执行季度定投再平衡，投入资金7500元', status: '成功' },
+  { id: 3, timestamp: '2024-01-05 16:45:12', operation: '网格交易', user: '系统', details: '创业板ETF网格策略破网，持仓合并回主组合', status: '成功' },
+  { id: 4, timestamp: '2024-01-01 10:00:00', operation: '配置修改', user: '管理员', details: '修改战略资产配置权重', status: '成功' }
 ])
 
-// 分页参数
 const currentPage = ref(1)
 const pageSize = ref(10)
 const totalAuditLogs = ref(40)
 
-// 计算风险统计
-const highRiskCount = computed(() => {
-  return deviationData.value.filter(item => Math.abs(item.deviation) > 0.05).length
-})
+const highRiskCount = computed(() => deviationData.value.filter(item => Math.abs(item.deviation) > 0.05).length)
+const mediumRiskCount = computed(() => deviationData.value.filter(item => Math.abs(item.deviation) > 0.02 && Math.abs(item.deviation) <= 0.05).length)
+const lowRiskCount = computed(() => deviationData.value.filter(item => Math.abs(item.deviation) <= 0.02).length)
+const totalRiskEvents = computed(() => riskAlerts.value.filter(alert => !alert.read).length)
 
-const mediumRiskCount = computed(() => {
-  return deviationData.value.filter(item => 
-    Math.abs(item.deviation) > 0.02 && Math.abs(item.deviation) <= 0.05
-  ).length
-})
-
-const lowRiskCount = computed(() => {
-  return deviationData.value.filter(item => Math.abs(item.deviation) <= 0.02).length
-})
-
-const totalRiskEvents = computed(() => {
-  return riskAlerts.value.filter(alert => !alert.read).length
-})
-
-// 风险状态判断方法
-const getDeviationClass = (deviation: number) => {
-  const absDeviation = Math.abs(deviation)
-  if (absDeviation > 0.05) return 'deviation-high'
-  if (absDeviation > 0.02) return 'deviation-medium'
-  return 'deviation-low'
-}
-
-const getRiskType = (deviation: number) => {
-  const absDeviation = Math.abs(deviation)
-  if (absDeviation > 0.05) return 'danger'
-  if (absDeviation > 0.02) return 'warning'
-  return 'success'
-}
-
-const getRiskStatus = (deviation: number) => {
-  const absDeviation = Math.abs(deviation)
-  if (absDeviation > 0.05) return '高风险'
-  if (absDeviation > 0.02) return '中风险'
-  return '低风险'
-}
-
-const getAlertType = (level: string) => {
-  switch (level) {
-    case '高危': return 'danger'
-    case '警告': return 'warning'
-    case '中等': return 'warning'
-    case '信息': return 'info'
-    default: return 'info'
-  }
-}
-
-// 操作方法
 const handleRebalance = (row: any) => {
-  ElMessageBox.confirm(
-    `确定要立即对 ${row.etfName} 执行再平衡操作吗？`,
-    '确认再平衡',
-    {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning'
-    }
-  ).then(() => {
-    ElMessage.success(`已触发 ${row.etfName} 再平衡操作`)
-  }).catch(() => {
-    ElMessage.info('已取消再平衡操作')
-  })
+  ElMessageBox.confirm(`确定要立即对 ${row.etfName} 执行再平衡操作吗？`, '确认再平衡', { confirmButtonText: '确定', cancelButtonText: '取消', type: 'warning' })
+    .then(() => ElMessage.success(`已触发 ${row.etfName} 再平衡操作`))
+    .catch(() => ElMessage.info('已取消再平衡操作'))
 }
 
-const handleAlertAction = (alert: any) => {
-  ElMessage.info(`查看风险警报详情：${alert.title}`)
-}
+const handleAlertAction = (alert: any) => ElMessage.info(`查看风险警报详情：${alert.title}`)
+const markAsRead = (alert: any) => { alert.read = true; ElMessage.success('警报已标记为已读') }
+const viewAuditDetails = (row: any) => ElMessageBox.alert(row.details, '操作详情')
+const handleSizeChange = (val: number) => { pageSize.value = val }
+const handleCurrentChange = (val: number) => { currentPage.value = val }
 
-const markAsRead = (alert: any) => {
-  alert.read = true
-  ElMessage.success('警报已标记为已读')
-}
-
-const viewAuditDetails = (row: any) => {
-  ElMessageBox.alert(row.details, '操作详情')
-}
-
-const handleSizeChange = (val: number) => {
-  pageSize.value = val
-  // 这里可以调用API获取新数据
-}
-
-const handleCurrentChange = (val: number) => {
-  currentPage.value = val
-  // 这里可以调用API获取新数据
-}
+const initializeRiskData = () => {}
 
 onMounted(() => {
-  // 初始化风险监控数据
-  if (import.meta.env.MODE === 'development') {
-    console.log('风险监控页面已加载')
-  }
-  
-  // 这里可以调用API初始化数据
+  if (import.meta.env.MODE === 'development') console.log('风险监控页面已加载')
   initializeRiskData()
 })
-
-const initializeRiskData = () => {
-  // 初始化风险数据的逻辑
-  // 例如：调用API获取最新的风险状态
-}
 </script>
 
 <style scoped lang="scss">
@@ -889,124 +496,19 @@ const initializeRiskData = () => {
         }
       }
     }
-    
-    .safety-valves {
-      .valve-card {
-        .valve-content {
-          ul {
-            margin: 10px 0;
-            padding-left: 20px;
-            
-            li {
-              margin-bottom: 5px;
-              font-size: 12px;
-            }
-          }
-        }
-      }
-    }
-    
-    .investment-discipline {
-      .discipline-content, .return-mechanism {
-        p {
-          margin: 5px 0;
-        }
-        
-        ul {
-          margin: 10px 0;
-          padding-left: 20px;
-          
-          li {
-            margin-bottom: 5px;
-            font-size: 12px;
-          }
-        }
-      }
-    }
   }
   
   .risk-overview {
     margin-bottom: 20px;
-    
-    .risk-card {
-      .risk-content {
-        display: flex;
-        align-items: center;
-        
-        .risk-icon {
-          width: 60px;
-          height: 60px;
-          border-radius: 8px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          margin-right: 15px;
-          font-size: 24px;
-          color: white;
-          
-          &.high-risk { background: #ff4d4f; }
-          &.medium-risk { background: #faad14; }
-          &.low-risk { background: #52c41a; }
-          &.total-risk { background: #1890ff; }
-        }
-        
-        .risk-info {
-          .risk-value {
-            font-size: 24px;
-            font-weight: bold;
-            margin-bottom: 5px;
-          }
-          
-          .risk-label {
-            color: #8c8c8c;
-            font-size: 14px;
-          }
-        }
-      }
-    }
   }
   
-  .deviation-monitor {
+  .deviation-monitor, .risk-alerts, .audit-log {
     margin-bottom: 20px;
-    
-    .deviation-high {
-      color: #ff4d4f;
-      font-weight: bold;
-    }
-    
-    .deviation-medium {
-      color: #faad14;
-      font-weight: bold;
-    }
-    
-    .deviation-low {
-      color: #52c41a;
-    }
   }
   
-  .risk-alerts {
-    margin-bottom: 20px;
-    
-    .alert-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      
-      .alert-title {
-        font-weight: bold;
-      }
-    }
-    
-    .alert-actions {
-      margin-top: 10px;
-    }
-  }
-  
-  .audit-log {
-    .pagination-container {
-      margin-top: 20px;
-      text-align: right;
-    }
+  .audit-log .pagination-container {
+    margin-top: 20px;
+    text-align: right;
   }
 }
 </style>
