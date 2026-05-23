@@ -2,6 +2,12 @@
 -- 版本: 3.3
 -- 创建时间: 2026-05-23
 
+-- 设置连接字符集（解决中文乱码问题）
+SET NAMES utf8mb4;
+SET character_set_connection = utf8mb4;
+SET character_set_client = utf8mb4;
+SET character_set_results = utf8mb4;
+
 -- 创建数据库（如果不存在）
 CREATE DATABASE IF NOT EXISTS maquant CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 

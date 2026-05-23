@@ -6,6 +6,14 @@ services:
     restart: unless-stopped
     env_file:
       - ../.env
+    environment:
+      # 解决 Xshell 等终端中文乱码问题
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+      PYTHONIOENCODING: utf-8
+      PYTHONLEGACYWINDOWSSTDIO: utf-8
     volumes:
       - .:/app
       - /app/__pycache__
+    stdin_open: true
+    tty: true
