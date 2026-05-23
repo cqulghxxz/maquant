@@ -5,12 +5,7 @@ services:
     container_name: maquant-backend
     restart: unless-stopped
     env_file:
-      - .env
-    environment:
-      - DB_HOST=maquant-mysql
-      - DB_USER=maquant
-      - DB_PASSWORD=maquant@lgh740729
-      - DB_NAME=maquant
+      - ../.env
     volumes:
       - .:/app
       - /app/__pycache__
