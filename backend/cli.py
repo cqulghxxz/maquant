@@ -2,15 +2,7 @@
 """
 MAQuant 命令行测试工具
 
-调试顺序:
-  1. 价格服务 - 基础数据源
-  2. 战略配置 - 核心配置
-  3. 风险管理 - 风险数据
-  4. 再平衡 - 计算逻辑
-  5. 信号引擎 - 业务触发
-  6. 网格策略 - 高级功能
-  7. 微信推送 - 通知确认
-  8. 前端页面 - UI验证
+用于测试各个业务功能模块
 """
 
 import os
@@ -31,21 +23,23 @@ class Colors:
     BOLD = "\033[1m"
 
 def print_header():
-    print(f"\n{Colors.BOLD}{Colors.CYAN}{'═' * 60}{Colors.RESET}")
-    print(f"{Colors.BOLD}{Colors.CYAN}   🚀 MAQuant 业务模块调试工具{Colors.RESET}")
-    print(f"{Colors.BOLD}{Colors.CYAN}{'═' * 60}{Colors.RESET}\n")
-    print(f"  {Colors.YELLOW}1.{Colors.RESET} 💹 价格服务      - 基础数据源")
-    print(f"  {Colors.YELLOW}2.{Colors.RESET} 📊 战略配置      - 核心配置")
-    print(f"  {Colors.YELLOW}3.{Colors.RESET} 🛡️  风险管理      - 风险数据")
-    print(f"  {Colors.YELLOW}4.{Colors.RESET} 🔄 再平衡        - 计算逻辑")
-    print(f"  {Colors.YELLOW}5.{Colors.RESET} 📡 信号引擎      - 业务触发")
-    print(f"  {Colors.YELLOW}6.{Colors.RESET} 🎯 网格策略      - 高级功能")
-    print(f"  {Colors.YELLOW}7.{Colors.RESET} 💬 微信推送      - 通知确认")
-    print(f"  {Colors.YELLOW}8.{Colors.RESET} 🌐 前端页面      - UI验证")
-    print(f"  {Colors.YELLOW}A.{Colors.RESET} ⚡ 性能测试")
-    print(f"  {Colors.YELLOW}9.{Colors.RESET} 🏆 全部测试")
+    """打印主菜单"""
+    print(f"\n{Colors.BOLD}{Colors.CYAN}{'=' * 68}{Colors.RESET}")
+    print(f"{Colors.BOLD}{Colors.CYAN}  🚀 {'MAQuant 命令行测试工具':^56} 🚀{Colors.RESET}")
+    print(f"{Colors.BOLD}{Colors.CYAN}{'=' * 68}{Colors.RESET}")
+    print(f"  {Colors.YELLOW}1.{Colors.RESET} 💹 价格获取测试")
+    print(f"  {Colors.YELLOW}2.{Colors.RESET} 📊 战略资产配置测试")
+    print(f"  {Colors.YELLOW}3.{Colors.RESET} 🛡️  风险管理测试")
+    print(f"  {Colors.YELLOW}4.{Colors.RESET} 🔄 再平衡引擎测试")
+    print(f"  {Colors.YELLOW}5.{Colors.RESET} 📡 信号引擎测试")
+    print(f"  {Colors.YELLOW}6.{Colors.RESET} 🎯 网格策略测试")
+    print(f"  {Colors.YELLOW}7.{Colors.RESET} 💬 微信推送测试")
+    print(f"  {Colors.YELLOW}8.{Colors.RESET} ⏰ 日终监控测试")
+    print(f"  {Colors.YELLOW}9.{Colors.RESET} 🌐 前端页面验证")
+    print(f"  {Colors.YELLOW}P.{Colors.RESET} ⚡ 性能基准测试")
+    print(f"  {Colors.YELLOW}A.{Colors.RESET} 🏆 运行全部测试")
     print(f"  {Colors.RED}0.{Colors.RESET} 👋 退出")
-    print(f"{Colors.BOLD}{Colors.CYAN}{'═' * 60}{Colors.RESET}\n")
+    print(f"{Colors.BOLD}{Colors.CYAN}{'=' * 68}{Colors.RESET}\n")
 
 def print_title(title, icon):
     print(f"\n{Colors.BOLD}{Colors.BLUE}{'─' * 50}{Colors.RESET}")
@@ -326,14 +320,14 @@ def test_9_all():
     print(f"{Colors.BOLD}{Colors.CYAN}  🏆 {'运行全部功能测试':^52}  🏆{Colors.RESET}")
     print(f"{Colors.BOLD}{Colors.CYAN}{'=' * 68}{Colors.RESET}\n")
     
+    test_1_price_service()
     test_2_strategic_config()
-    test_4_rebalancing()
     test_3_risk_management()
+    test_4_rebalancing()
     test_5_signal_engine()
     test_6_grid_strategy()
-    test_portfolio_monitor()
     test_7_wechat_push()
-    test_1_price_service()
+    test_portfolio_monitor()
     test_8_frontend()
     
     print(f"\n{Colors.BOLD}{Colors.CYAN}{'=' * 68}{Colors.RESET}")
@@ -373,14 +367,14 @@ def test_portfolio_monitor():
 def run_test(option):
     """根据选项运行测试"""
     tests = {
-        '1': test_2_strategic_config,
-        '2': test_4_rebalancing,
+        '1': test_1_price_service,
+        '2': test_2_strategic_config,
         '3': test_3_risk_management,
-        '4': test_5_signal_engine,
-        '5': test_6_grid_strategy,
-        '6': test_portfolio_monitor,
+        '4': test_4_rebalancing,
+        '5': test_5_signal_engine,
+        '6': test_6_grid_strategy,
         '7': test_7_wechat_push,
-        '8': test_1_price_service,
+        '8': test_portfolio_monitor,
         '9': test_8_frontend,
         'p': test_A_performance,
         'P': test_A_performance,
