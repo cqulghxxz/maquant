@@ -370,9 +370,9 @@ def main():
     
     # 检查是否有交互式终端
     if not sys.stdin.isatty():
-        print(f"{Colors.CYAN}无交互式终端，使用命令行模式。示例: python cli.py 9{Colors.RESET}\n")
-        print(f"{Colors.CYAN}直接运行全部测试...{Colors.RESET}\n")
+        print(f"{Colors.CYAN}无交互式终端，示例: python cli.py 9{Colors.RESET}\n")
         test_9_all()
+        print_menu()
         return
     
     while True:
