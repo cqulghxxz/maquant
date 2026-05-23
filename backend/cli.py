@@ -127,7 +127,15 @@ def print_generic_result(result, title):
         print(f"{Colors.GREEN}{result.get('message', '')}{Colors.RESET}")
         print(f"\n{Colors.CYAN}数据摘要:{Colors.RESET}")
         import json
-        print(json.dumps(result.get('data', {}), indent=2, ensure_ascii=False))
+        from decimal import Decimal
+        
+        class DecimalEncoder(json.JSONEncoder):
+            def default(self, o):
+                if isinstance(o, Decimal):
+                    return float(o)
+                return super().default(o)
+        
+        print(json.dumps(result.get('data', {}), indent=2, ensure_ascii=False, cls=DecimalEncoder))
         print_ok()
 
 
