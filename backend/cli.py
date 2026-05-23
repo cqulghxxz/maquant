@@ -299,14 +299,39 @@ def test_A_performance():
     print_title("性能测试", "⚡")
     
     try:
-        from app.services.portfolio import benchmark_price_fetch
+        import time
+        from app.services.portfolio import price_service
         from app.services.config import StrategicConfig
         
         config = StrategicConfig()
         etf_codes = [a.etf_code for a in config.get_strategic_assets()]
         
         print(f"测试目标: {len(etf_codes)} 个ETF\n")
-        benchmark_price_fetch(etf_codes, iterations=3)
+        print(f"📊 性能基准测试开始...")
+        
+        total_time = 0.0
+        total_calls = 0
+        iterations = 3
+        
+        for i in range(iterations):
+            start_time = time.time()
+            prices = price_service.get_all_prices_batch(etf_codes)
+            elapsed = time.time() - start_time
+            
+            total_time += elapsed
+            total_calls += len(etf_codes)
+            
+            print(f"   迭代 {i+1}: {elapsed:.3f}s")
+        
+        avg_time = total_time / iterations
+        avg_per_call = total_time / total_calls * 1000
+        
+        print(f"\n📈 性能统计:")
+        print(f"   总耗时: {total_time:.3f}s")
+        print(f"   平均每次: {avg_time:.3f}s")
+        print(f"   单次获取: {avg_per_call:.2f}ms")
+        print(f"   总调用数: {total_calls}")
+        
         print_ok()
     except Exception as e:
         print_fail()

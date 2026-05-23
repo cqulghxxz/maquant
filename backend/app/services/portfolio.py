@@ -75,7 +75,11 @@ class PriceService:
         
         with ThreadPoolExecutor(max_workers=4) as executor:
             futures = {executor.submit(fetch_one, s): s for s in symbols}
-            return {s: futures[f].result() for f in as_completed(futures)}
+            results = {}
+            for f in as_completed(futures):
+                symbol, price = f.result()
+                results[symbol] = price
+            return results
     
     def _get_mock_price(self, symbol: str) -> float:
         """生成模拟价格"""
