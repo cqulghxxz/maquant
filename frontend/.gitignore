@@ -3,8 +3,7 @@ dist
 *.local
 *.log
 
-# Build outputs (should not be committed)
-.vue.js
-.vue.d.ts
-.d.ts
-.tsbuildinfo
+# Build outputs
+*.js
+*.d.ts
+*.tsbuildinfo
