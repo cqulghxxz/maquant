@@ -246,7 +246,7 @@ def push_wechat():
 
 # ========== 检查器 API (内联实现) ==========
 
-@api.route('/check/database', methods=['GET'])
+@api.route('/database', methods=['GET'])
 def api_check_database():
     """数据库检查 API"""
     try:
@@ -416,9 +416,9 @@ def api_check_price():
         })
 
 
-@api.route('/check/strategic', methods=['GET'])
+@api.route('/strategic-assets', methods=['GET'])
 def api_get_strategic():
-    """战略配置 API"""
+    """战略资产配置 API"""
     try:
         from decimal import Decimal
         from .services.config import StrategicConfig, ETFCategory
@@ -472,7 +472,7 @@ def api_get_strategic():
         })
 
 
-@api.route('/check/risk', methods=['GET'])
+@api.route('/risk/check', methods=['GET'])
 def api_check_risk():
     """风险管理检查 API"""
     try:
@@ -626,9 +626,9 @@ def api_check_signal():
         })
 
 
-@api.route('/check/grid', methods=['GET'])
+@api.route('/grid/status', methods=['GET'])
 def api_check_grid():
-    """网格策略检查 API"""
+    """网格策略状态 API"""
     try:
         from decimal import Decimal
         from .services.grid import GridStrategyEngine, GridConfig, GridState
@@ -735,9 +735,9 @@ def api_check_wechat():
         })
 
 
-@api.route('/check/monitor', methods=['GET'])
+@api.route('/monitor/end-of-day', methods=['GET'])
 def api_check_monitor():
-    """日终监控检查 API"""
+    """日终监控 API"""
     from datetime import date, datetime
     
     try:
@@ -772,9 +772,9 @@ def api_check_monitor():
         })
 
 
-@api.route('/check/frontend', methods=['GET'])
+@api.route('/frontend/pages', methods=['GET'])
 def api_get_frontend():
-    """前端页面 API"""
+    """前端页面信息 API"""
     try:
         pages = [
             {"name": "Dashboard", "desc": "系统总览", "path": "/"},
@@ -846,7 +846,7 @@ def api_check_conflict():
         })
 
 
-@api.route('/check/performance', methods=['GET'])
+@api.route('/performance', methods=['GET'])
 def api_check_performance():
     """性能检查 API"""
     import time
