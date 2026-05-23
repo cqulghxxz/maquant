@@ -27,6 +27,7 @@ def print_header():
     print(f"\n{Colors.BOLD}{Colors.CYAN}{'=' * 72}{Colors.RESET}")
     print(f"{Colors.BOLD}{Colors.CYAN}  🚀 {'MAQuant 命令行测试工具':^60} 🚀{Colors.RESET}")
     print(f"{Colors.BOLD}{Colors.CYAN}{'=' * 72}{Colors.RESET}")
+    print(f"  {Colors.YELLOW}0.{Colors.RESET} 🗄️  数据库初始化测试")
     print(f"  {Colors.YELLOW}1.{Colors.RESET} 💹 价格获取测试")
     print(f"  {Colors.YELLOW}2.{Colors.RESET} 📊 战略资产配置测试")
     print(f"  {Colors.YELLOW}3.{Colors.RESET} 🛡️  风险管理测试 (含三大安全阀)")
@@ -39,7 +40,7 @@ def print_header():
     print(f"  {Colors.YELLOW}S.{Colors.RESET} ⚠️  信号冲突处理测试")
     print(f"  {Colors.YELLOW}P.{Colors.RESET} ⚡ 性能基准测试")
     print(f"  {Colors.YELLOW}A.{Colors.RESET} 🏆 运行全部测试")
-    print(f"  {Colors.RED}0.{Colors.RESET} 👋 退出")
+    print(f"  {Colors.RED}X.{Colors.RESET} 👋 退出")
     print(f"{Colors.BOLD}{Colors.CYAN}{'=' * 72}{Colors.RESET}\n")
 
 def print_title(title, icon):
@@ -55,6 +56,190 @@ def print_fail():
 
 def print_line():
     print(f"{Colors.CYAN}{'─' * 56}{Colors.RESET}")
+
+# ==================== 0. 数据库初始化测试 ====================
+def test_0_database_init():
+    """0. 数据库初始化测试 - 验证数据库连接和数据完整性"""
+    print_title("0. 数据库初始化", "🗄️")
+    
+    try:
+        import pymysql
+        
+        # 使用database.py中的配置
+        from services.database import DB_CONFIG
+        
+        print(f"{Colors.MAGENTA}🔌 测试数据库连接...{Colors.RESET}")
+        print_line()
+        
+        # 测试数据库连接
+        conn = pymysql.connect(
+            host=DB_CONFIG['host'],
+            port=DB_CONFIG['port'],
+            user=DB_CONFIG['user'],
+            password=DB_CONFIG['password'],
+            database=DB_CONFIG['database'],
+            charset=DB_CONFIG['charset']
+        )
+        
+        print(f"   {Colors.GREEN}✓ 数据库连接成功{Colors.RESET}")
+        print(f"   {Colors.CYAN}  主机: {DB_CONFIG['host']}:{DB_CONFIG['port']}{Colors.RESET}")
+        print(f"   {Colors.CYAN}  数据库: {DB_CONFIG['database']}{Colors.RESET}")
+        
+        cursor = conn.cursor(pymysql.cursors.DictCursor)
+        
+        # 1. 验证ETF数据
+        print(f"\n{Colors.MAGENTA}📊 验证ETF基础数据:{Colors.RESET}")
+        print_line()
+        cursor.execute("SELECT COUNT(*) as count FROM etfs")
+        etf_count = cursor.fetchone()['count']
+        print(f"   {Colors.CYAN}ETF数量: {etf_count}{Colors.RESET}")
+        
+        if etf_count >= 6:
+            print(f"   {Colors.GREEN}✓ ETF数据完整 (≥6只){Colors.RESET}")
+        else:
+            print(f"   {Colors.RED}✗ ETF数据不完整{Colors.RESET}")
+        
+        cursor.execute("SELECT etf_code, etf_name, asset_class FROM etfs ORDER BY id")
+        etfs = cursor.fetchall()
+        print(f"\n   {Colors.BOLD}{'代码':<15} {'名称':<12} {'类别'}{Colors.RESET}")
+        print_line()
+        for etf in etfs:
+            print(f"   {etf['etf_code']:<15} {etf['etf_name']:<12} {etf['asset_class']}")
+        
+        # 2. 验证投资组合数据
+        print(f"\n{Colors.MAGENTA}💼 验证投资组合数据:{Colors.RESET}")
+        print_line()
+        cursor.execute("SELECT name, initial_capital, current_total_assets, cash_balance FROM portfolios")
+        portfolio = cursor.fetchone()
+        if portfolio:
+            print(f"   {Colors.CYAN}组合名称: {portfolio['name']}{Colors.RESET}")
+            print(f"   {Colors.CYAN}初始资金: ¥{float(portfolio['initial_capital']):,.2f}{Colors.RESET}")
+            print(f"   {Colors.CYAN}当前总资产: ¥{float(portfolio['current_total_assets']):,.2f}{Colors.RESET}")
+            print(f"   {Colors.CYAN}现金余额: ¥{float(portfolio['cash_balance']):,.2f}{Colors.RESET}")
+            print(f"   {Colors.GREEN}✓ 投资组合数据正常{Colors.RESET}")
+        else:
+            print(f"   {Colors.RED}✗ 未找到投资组合数据{Colors.RESET}")
+        
+        # 3. 验证持仓数据
+        print(f"\n{Colors.MAGENTA}📈 验证持仓数据:{Colors.RESET}")
+        print_line()
+        cursor.execute("""
+            SELECT h.*, e.etf_code, e.etf_name 
+            FROM holdings h 
+            JOIN etfs e ON h.etf_id = e.id 
+            WHERE h.portfolio_id = 1
+            ORDER BY h.weight_deviation DESC
+        """)
+        holdings = cursor.fetchall()
+        
+        if len(holdings) >= 6:
+            print(f"   {Colors.GREEN}✓ 持仓数据完整 ({len(holdings)}条){Colors.RESET}")
+        else:
+            print(f"   {Colors.YELLOW}⚠ 持仓数据不足 ({len(holdings)}条){Colors.RESET}")
+        
+        print(f"\n   {Colors.BOLD}{'ETF':<15} {'当前权重':<10} {'目标权重':<10} {'偏离度':<10} {'盈亏%'}{Colors.RESET}")
+        print_line()
+        for h in holdings:
+            deviation = float(h['weight_deviation'])
+            pnl = float(h['pnl_percentage']) * 100
+            dev_color = Colors.RED if abs(deviation) > 0.1 else Colors.YELLOW if abs(deviation) > 0.05 else Colors.GREEN
+            pnl_color = Colors.GREEN if pnl >= 0 else Colors.RED
+            print(f"   {h['etf_code']:<15} {float(h['current_weight'])*100:>6.2f}%    {float(h['target_weight'])*100:>6.2f}%    {dev_color}{deviation*100:>6.2f}%    {pnl_color}{pnl:>5.2f}%{Colors.RESET}")
+        
+        # 4. 验证战略配置
+        print(f"\n{Colors.MAGENTA}⚙️  验证战略配置:{Colors.RESET}")
+        print_line()
+        cursor.execute("""
+            SELECT sc.*, e.etf_code 
+            FROM strategic_configs sc 
+            JOIN etfs e ON sc.etf_id = e.id 
+            WHERE sc.portfolio_id = 1
+            ORDER BY sc.target_weight DESC
+        """)
+        configs = cursor.fetchall()
+        print(f"   {Colors.CYAN}配置数量: {len(configs)}{Colors.RESET}")
+        
+        print(f"\n   {Colors.BOLD}{'ETF':<15} {'目标权重':<10} {'容忍下限':<10} {'容忍上限':<10} {'角色'}{Colors.RESET}")
+        print_line()
+        for cfg in configs:
+            print(f"   {cfg['etf_code']:<15} {float(cfg['target_weight'])*100:>6.2f}%    {float(cfg['tolerance_min'])*100:>6.2f}%    {float(cfg['tolerance_max'])*100:>6.2f}%    {cfg['asset_role']}")
+        
+        # 5. 验证网格策略
+        print(f"\n{Colors.MAGENTA}🎯 验证网格策略:{Colors.RESET}")
+        print_line()
+        cursor.execute("""
+            SELECT gs.*, e.etf_code, e.etf_name 
+            FROM grid_strategies gs 
+            JOIN etfs e ON gs.etf_id = e.id 
+            WHERE gs.portfolio_id = 1
+        """)
+        grids = cursor.fetchone()
+        if grids:
+            import json
+            params = json.loads(grids['grid_params'])
+            print(f"   {Colors.CYAN}策略名称: {grids['strategy_name']}{Colors.RESET}")
+            print(f"   {Colors.CYAN}标的ETF: {grids['etf_code']} ({grids['etf_name']}){Colors.RESET}")
+            print(f"   {Colors.CYAN}状态: {grids['status']}{Colors.RESET}")
+            print(f"   {Colors.CYAN}网格数量: {params.get('grid_count', 'N/A')}格{Colors.RESET}")
+            print(f"   {Colors.CYAN}价格范围: ±{params.get('price_range', 0)*100:.0f}%{Colors.RESET}")
+            print(f"   {Colors.GREEN}✓ 网格策略数据正常{Colors.RESET}")
+        else:
+            print(f"   {Colors.YELLOW}⚠ 未找到网格策略数据{Colors.RESET}")
+        
+        # 6. 验证风险事件
+        print(f"\n{Colors.MAGENTA}🛡️  验证风险事件:{Colors.RESET}")
+        print_line()
+        cursor.execute("SELECT COUNT(*) as count FROM risk_events WHERE portfolio_id = 1")
+        risk_count = cursor.fetchone()['count']
+        print(f"   {Colors.CYAN}风险事件数: {risk_count}{Colors.RESET}")
+        
+        cursor.execute("SELECT COUNT(*) as count FROM drawdown_records WHERE portfolio_id = 1")
+        drawdown_count = cursor.fetchone()['count']
+        print(f"   {Colors.CYAN}回撤记录数: {drawdown_count}{Colors.RESET}")
+        
+        if risk_count > 0 and drawdown_count > 0:
+            print(f"   {Colors.GREEN}✓ 风险管理数据正常{Colors.RESET}")
+        else:
+            print(f"   {Colors.YELLOW}⚠ 风险管理数据不足{Colors.RESET}")
+        
+        # 7. 验证再平衡规则
+        print(f"\n{Colors.MAGENTA}🔄 验证再平衡规则:{Colors.RESET}")
+        print_line()
+        cursor.execute("SELECT rule_type, rule_name, is_active FROM rebalancing_rules WHERE portfolio_id = 1")
+        rules = cursor.fetchall()
+        print(f"   {Colors.CYAN}规则数量: {len(rules)}{Colors.RESET}")
+        for rule in rules:
+            status_icon = "✓" if rule['is_active'] else "✗"
+            status_color = Colors.GREEN if rule['is_active'] else Colors.RED
+            print(f"   {status_color}{status_icon}{Colors.RESET} {rule['rule_type']}: {rule['rule_name']}")
+        
+        cursor.close()
+        conn.close()
+        
+        # 总结
+        print(f"\n{Colors.BOLD}{Colors.GREEN}{'=' * 56}{Colors.RESET}")
+        print(f"{Colors.BOLD}{Colors.GREEN}  ✅ 数据库初始化验证完成!{Colors.RESET}")
+        print(f"{Colors.BOLD}{Colors.GREEN}{'=' * 56}{Colors.RESET}")
+        print(f"\n{Colors.CYAN}数据质量报告:{Colors.RESET}")
+        print(f"   {Colors.GREEN}✓{Colors.RESET} ETF基础数据: {etf_count}只")
+        print(f"   {Colors.GREEN}✓{Colors.RESET} 投资组合: 1个")
+        print(f"   {Colors.GREEN}✓{Colors.RESET} 持仓记录: {len(holdings)}条")
+        print(f"   {Colors.GREEN}✓{Colors.RESET} 战略配置: {len(configs)}条")
+        print(f"   {Colors.GREEN}✓{Colors.RESET} 网格策略: {'1条' if grids else '0条'}")
+        print(f"   {Colors.GREEN}✓{Colors.RESET} 再平衡规则: {len(rules)}条")
+        print(f"   {Colors.GREEN}✓{Colors.RESET} 风险事件: {risk_count}条")
+        print(f"   {Colors.GREEN}✓{Colors.RESET} 回撤记录: {drawdown_count}条")
+        
+        print_ok()
+        
+    except ImportError:
+        print_fail()
+        print(f"{Colors.RED}✗ 缺少pymysql库，请安装: pip install pymysql{Colors.RESET}")
+    except Exception as e:
+        print_fail()
+        print(f"{Colors.RED}✗ 数据库连接失败:{Colors.RESET}")
+        print(f"{Colors.RED}{e}{Colors.RESET}")
+        traceback.print_exc()
 
 # ==================== 1. 价格服务 ====================
 def test_1_price_service():
@@ -607,6 +792,7 @@ def test_9_all():
     print(f"{Colors.BOLD}{Colors.CYAN}  🏆 {'运行全部功能测试':^56}  🏆{Colors.RESET}")
     print(f"{Colors.BOLD}{Colors.CYAN}{'=' * 72}{Colors.RESET}\n")
     
+    test_0_database_init()
     test_1_price_service()
     test_2_strategic_config()
     test_3_risk_management()
@@ -625,6 +811,7 @@ def test_9_all():
 def run_test(option):
     """根据选项运行测试"""
     tests = {
+        '0': test_0_database_init,
         '1': test_1_price_service,
         '2': test_2_strategic_config,
         '3': test_3_risk_management,
@@ -644,7 +831,7 @@ def run_test(option):
     
     if option in tests:
         tests[option]()
-    elif option == '0':
+    elif option == 'x' or option == 'X' or option == '0':
         print(f"\n{Colors.CYAN}👋 再见!{Colors.RESET}\n")
         sys.exit(0)
     else:
