@@ -242,3 +242,134 @@ def push_wechat():
         })
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
+
+
+# ========== 检查器 API ==========
+
+@api.route('/check/database', methods=['GET'])
+def api_check_database():
+    """数据库检查 API"""
+    from app.checkers import check_database
+    result = check_database()
+    return jsonify(result)
+
+
+@api.route('/check/price', methods=['GET'])
+def api_check_price():
+    """价格服务检查 API"""
+    from app.checkers import check_price
+    result = check_price()
+    return jsonify(result)
+
+
+@api.route('/check/strategic', methods=['GET'])
+def api_get_strategic():
+    """战略配置 API"""
+    from app.checkers import get_strategic
+    result = get_strategic()
+    return jsonify(result)
+
+
+@api.route('/check/risk', methods=['GET'])
+def api_check_risk():
+    """风险管理检查 API"""
+    from app.checkers import check_risk
+    result = check_risk()
+    return jsonify(result)
+
+
+@api.route('/check/rebalancing', methods=['GET'])
+def api_check_rebalancing():
+    """再平衡检查 API"""
+    from app.checkers import check_rebalancing
+    result = check_rebalancing()
+    return jsonify(result)
+
+
+@api.route('/check/signal', methods=['GET'])
+def api_check_signal():
+    """信号引擎检查 API"""
+    from app.checkers import check_signal
+    result = check_signal()
+    return jsonify(result)
+
+
+@api.route('/check/grid', methods=['GET'])
+def api_check_grid():
+    """网格策略检查 API"""
+    from app.checkers import check_grid
+    result = check_grid()
+    return jsonify(result)
+
+
+@api.route('/check/wechat', methods=['GET'])
+def api_check_wechat():
+    """微信推送检查 API"""
+    from app.checkers import check_wechat
+    result = check_wechat()
+    return jsonify(result)
+
+
+@api.route('/check/monitor', methods=['GET'])
+def api_check_monitor():
+    """日终监控检查 API"""
+    from app.checkers import check_monitor
+    result = check_monitor()
+    return jsonify(result)
+
+
+@api.route('/check/frontend', methods=['GET'])
+def api_get_frontend():
+    """前端页面 API"""
+    from app.checkers import get_frontend
+    result = get_frontend()
+    return jsonify(result)
+
+
+@api.route('/check/conflict', methods=['GET'])
+def api_check_conflict():
+    """信号冲突处理检查 API"""
+    from app.checkers import check_conflict
+    result = check_conflict()
+    return jsonify(result)
+
+
+@api.route('/check/performance', methods=['GET'])
+def api_check_performance():
+    """性能检查 API"""
+    from app.checkers import check_performance
+    result = check_performance()
+    return jsonify(result)
+
+
+@api.route('/check/all', methods=['GET'])
+def api_check_all():
+    """运行所有检查 API"""
+    from app.checkers import (
+        check_database, check_price, get_strategic, check_risk, check_rebalancing,
+        check_signal, check_grid, check_wechat, check_monitor, get_frontend,
+        check_conflict, check_performance
+    )
+    
+    results = {
+        'database': check_database(),
+        'price': check_price(),
+        'strategic': get_strategic(),
+        'risk': check_risk(),
+        'rebalancing': check_rebalancing(),
+        'signal': check_signal(),
+        'grid': check_grid(),
+        'wechat': check_wechat(),
+        'monitor': check_monitor(),
+        'frontend': get_frontend(),
+        'conflict': check_conflict(),
+        'performance': check_performance()
+    }
+    
+    all_success = all(r.get('success', False) for r in results.values())
+    
+    return jsonify({
+        'success': all_success,
+        'data': results,
+        'message': '所有检查完成'
+    })
