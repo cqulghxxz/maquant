@@ -4,7 +4,7 @@ MAQuant Backend Application
 
 import os
 from flask import Flask
-from services.database import db
+from services.database import db, validate_db_config
 import logging
 
 logger = logging.getLogger(__name__)
@@ -14,16 +14,19 @@ def create_app():
     """应用工厂函数"""
     app = Flask(__name__)
     
-    # 数据库配置
-    db_user = os.getenv('DB_USER', 'maquant')
-    db_password = os.getenv('DB_PASSWORD', 'maquant@lgh740729')
-    db_host = os.getenv('DB_HOST', 'maquant-mysql')
-    db_port = os.getenv('DB_PORT', '3306')
-    db_name = os.getenv('DB_NAME', 'maquant')
+    # 验证数据库配置
+    try:
+        validate_db_config()
+    except EnvironmentError as e:
+        logger.error(f"应用初始化失败: {e}")
+        raise
     
+    # 数据库配置 - 从环境变量获取，不硬编码密码
     app.config['SQLALCHEMY_DATABASE_URI'] = (
         f"mysql+mysqlconnector://"
-        f"{db_user}:{db_password}@{db_host}:{db_port}/{db_name}"
+        f"{os.getenv('DB_USER')}:{os.getenv('DB_PASSWORD')}"
+        f"@{os.getenv('DB_HOST')}:{os.getenv('DB_PORT', '3306')}"
+        f"/{os.getenv('DB_NAME')}"
     )
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
     app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
