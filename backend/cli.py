@@ -851,9 +851,9 @@ def main():
         print_header()
         
         try:
-            choice = input(f"{Colors.BOLD}{Colors.CYAN}请输入测试选项 [0-9, S, A, P]: {Colors.RESET}").strip()
+            choice = input(f"{Colors.BOLD}{Colors.CYAN}请输入测试选项 [0-9, S, A, P, X退出]: {Colors.RESET}").strip()
             
-            if choice == '0':
+            if choice == 'x' or choice == 'X':
                 print(f"\n{Colors.BOLD}{Colors.YELLOW}👋 退出测试工具{Colors.RESET}\n")
                 break
             else:
