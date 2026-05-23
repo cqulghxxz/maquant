@@ -1,4 +1,4 @@
-from core.app_factory import create_app
+from app import create_app
 import logging
 
 if __name__ == '__main__':
