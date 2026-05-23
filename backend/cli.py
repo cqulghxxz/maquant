@@ -664,7 +664,7 @@ def test_S_signal_conflict():
 
 
 # ==================== P. 性能基准测试 ====================
-def test_P_performance():
+def test_A_performance():
     """P. 性能基准测试 - 调用 check_performance"""
     print_title("P. 性能基准", "⚡")
 
@@ -721,14 +721,8 @@ def test_9_all():
 
 
 # ==================== 主程序 ====================
-def run_test():
-    """运行测试"""
-    if len(sys.argv) > 1:
-        choice = sys.argv[1].upper()
-    else:
-        print_header()
-        choice = input(f"{Colors.YELLOW}请输入选项: {Colors.RESET}").strip().upper()
-
+def run_test(option):
+    """根据选项运行测试"""
     tests = {
         '0': test_0_database_init,
         '1': test_1_price_service,
@@ -740,18 +734,55 @@ def run_test():
         '7': test_7_wechat_push,
         '8': test_portfolio_monitor,
         '9': test_8_frontend,
+        's': test_S_signal_conflict,
         'S': test_S_signal_conflict,
-        'P': test_P_performance,
+        'p': test_A_performance,
+        'P': test_A_performance,
+        'a': test_9_all,
         'A': test_9_all,
     }
-
-    if choice in tests:
-        tests[choice]()
-    elif choice == 'X':
-        print(f"\n{Colors.CYAN}再见! 👋{Colors.RESET}\n")
+    
+    if option in tests:
+        tests[option]()
+    elif option == 'x' or option == 'X' or option == '0':
+        print(f"\n{Colors.CYAN}👋 再见!{Colors.RESET}\n")
+        sys.exit(0)
     else:
-        print(f"{Colors.RED}无效选项: {choice}{Colors.RESET}\n")
+        print(f"\n{Colors.RED}❌ 无效选项: {option}{Colors.RESET}\n")
 
+def main():
+    """主入口"""
+    import sys
+    
+    # 支持命令行参数模式
+    if len(sys.argv) > 1:
+        run_test(sys.argv[1])
+        return
+    
+    # 交互式模式
+    while True:
+        print_header()
+        
+        try:
+            choice = input(f"{Colors.BOLD}{Colors.CYAN}请输入测试选项 [0-9, S, A, P, X退出]: {Colors.RESET}").strip()
+            
+            if choice == 'x' or choice == 'X':
+                print(f"\n{Colors.BOLD}{Colors.YELLOW}👋 退出测试工具{Colors.RESET}\n")
+                break
+            else:
+                run_test(choice)
+                
+        except KeyboardInterrupt:
+            print(f"\n\n{Colors.BOLD}{Colors.YELLOW}👋 用户中断，退出测试工具{Colors.RESET}\n")
+            break
+        except Exception as e:
+            print(f"\n{Colors.BOLD}{Colors.RED}❌ 菜单执行错误: {e}{Colors.RESET}\n")
+            
+        try:
+            input(f"\n{Colors.BOLD}{Colors.CYAN}按回车键继续...{Colors.RESET}")
+            os.system('clear' if os.name == 'posix' else 'cls')
+        except EOFError:
+            break
 
 if __name__ == '__main__':
-    run_test()
+    main()
