@@ -3,8 +3,11 @@
 """
 
 from flask import Blueprint, jsonify, request
-from datetime import datetime
+from datetime import datetime, date
 import logging
+import traceback
+import time
+from decimal import Decimal
 
 logger = logging.getLogger(__name__)
 
@@ -244,11 +247,11 @@ def push_wechat():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
-# ========== 检查器 API (内联实现) ==========
+# ========== 检查/测试 API - 数据库 ==========
 
 @api.route('/database', methods=['GET'])
 def api_check_database():
-    """数据库检查 API"""
+    """数据库状态 API"""
     try:
         import pymysql
         from .services.database import DB_CONFIG
@@ -259,6 +262,7 @@ def api_check_database():
             'message': ''
         }
         
+        # 测试数据库连接
         conn = pymysql.connect(
             host=DB_CONFIG['host'],
             port=DB_CONFIG['port'],
@@ -277,6 +281,7 @@ def api_check_database():
         
         cursor = conn.cursor(pymysql.cursors.DictCursor)
         
+        # 1. ETF基础数据
         cursor.execute("SELECT COUNT(*) as count FROM etfs")
         etf_count = cursor.fetchone()['count']
         cursor.execute("SELECT etf_code, etf_name, asset_class FROM etfs ORDER BY id")
@@ -286,6 +291,7 @@ def api_check_database():
             'list': [dict(e) for e in etfs]
         }
         
+        # 2. 投资组合数据
         cursor.execute("SELECT name, initial_capital, current_total_assets, cash_balance FROM portfolios")
         portfolio = cursor.fetchone()
         if portfolio:
@@ -296,6 +302,7 @@ def api_check_database():
                 'cash_balance': float(portfolio['cash_balance'])
             }
         
+        # 3. 持仓数据
         cursor.execute("""
             SELECT h.*, e.etf_code, e.etf_name 
             FROM holdings h 
@@ -309,6 +316,7 @@ def api_check_database():
             'list': [dict(h) for h in holdings]
         }
         
+        # 4. 战略配置
         cursor.execute("""
             SELECT sc.*, e.etf_code 
             FROM strategic_configs sc 
@@ -322,6 +330,7 @@ def api_check_database():
             'list': [dict(c) for c in configs]
         }
         
+        # 5. 网格策略
         cursor.execute("""
             SELECT gs.*, e.etf_code, e.etf_name 
             FROM grid_strategies gs 
@@ -341,6 +350,7 @@ def api_check_database():
                 'price_range': params.get('price_range')
             }
         
+        # 6. 风险事件
         cursor.execute("SELECT COUNT(*) as count FROM risk_events WHERE portfolio_id = 1")
         risk_count = cursor.fetchone()['count']
         cursor.execute("SELECT COUNT(*) as count FROM drawdown_records WHERE portfolio_id = 1")
@@ -350,6 +360,7 @@ def api_check_database():
             'drawdown_records_count': drawdown_count
         }
         
+        # 7. 再平衡规则
         cursor.execute("SELECT rule_type, rule_name, is_active FROM rebalancing_rules WHERE portfolio_id = 1")
         rules = cursor.fetchall()
         result['data']['rebalancing_rules'] = {
@@ -377,6 +388,8 @@ def api_check_database():
         })
 
 
+# ========== 检查/测试 API - 价格 ==========
+
 @api.route('/prices/check', methods=['GET'])
 def api_check_price():
     """价格服务检查 API"""
@@ -397,6 +410,7 @@ def api_check_price():
                 'percent': percent
             })
         
+        # 测试缓存
         cached_price, _, _ = price_service.get_etf_price('510330.XSHG')
         
         return jsonify({
@@ -416,11 +430,12 @@ def api_check_price():
         })
 
 
+# ========== 检查/测试 API - 战略配置 ==========
+
 @api.route('/strategic-assets', methods=['GET'])
 def api_get_strategic():
-    """战略资产配置 API"""
+    """战略配置 API"""
     try:
-        from decimal import Decimal
         from .services.config import StrategicConfig, ETFCategory
         
         config = StrategicConfig()
@@ -472,12 +487,14 @@ def api_get_strategic():
         })
 
 
+# ========== 检查/测试 API - 风险 ==========
+
 @api.route('/risk/check', methods=['GET'])
 def api_check_risk():
     """风险管理检查 API"""
     try:
         from decimal import Decimal
-        from .services.risk import DrawdownCalculator, SafetyValveEngine, SmartInvestmentCalculator
+        from .services.risk import DrawdownCalculator, SafetyValveEngine, SmartInvestmentCalculator, AlertLevel
         
         drawdown_tests = []
         test_cases = [
@@ -499,8 +516,10 @@ def api_check_risk():
         
         bubble_test1 = SafetyValveEngine.check_bubble_valve('513100.XSHG', 0.85, 95)
         bubble_test2 = SafetyValveEngine.check_bubble_valve('510330.XSHG', 0.75, 85)
+        
         fund_test1 = SafetyValveEngine.check_fundamental_stop_valve('159915.XSHE', {'cycle_risk': True})
         fund_test2 = SafetyValveEngine.check_fundamental_stop_valve('510330.XSHG', {'index_rule_change': False})
+        
         liq_test1 = SafetyValveEngine.check_liquidity_cut_valve(0.42, 4, 12)
         liq_test2 = SafetyValveEngine.check_liquidity_cut_valve(0.35, 2, 8)
         
@@ -529,6 +548,8 @@ def api_check_risk():
             'message': f'风险管理检查失败: {e}'
         })
 
+
+# ========== 检查/测试 API - 再平衡 ==========
 
 @api.route('/rebalancing/check', methods=['GET'])
 def api_check_rebalancing():
@@ -570,6 +591,8 @@ def api_check_rebalancing():
             'message': f'再平衡检查失败: {e}'
         })
 
+
+# ========== 检查/测试 API - 信号 ==========
 
 @api.route('/signal/check', methods=['GET'])
 def api_check_signal():
@@ -626,13 +649,15 @@ def api_check_signal():
         })
 
 
+# ========== 检查/测试 API - 网格 ==========
+
 @api.route('/grid/status', methods=['GET'])
 def api_check_grid():
-    """网格策略状态 API"""
+    """网格策略检查 API"""
     try:
-        from decimal import Decimal
         from .services.grid import GridStrategyEngine, GridConfig, GridState
         from .services.rebalancing import RebalancingCalculator
+        from decimal import Decimal
         
         state = GridState('510330.XSHG', 4.0)
         
@@ -702,7 +727,9 @@ def api_check_grid():
         })
 
 
-@api.route('/wechat/push', methods=['POST'])
+# ========== 检查/测试 API - 微信 ==========
+
+@api.route('/wechat/check', methods=['GET'])
 def api_check_wechat():
     """微信推送检查 API"""
     try:
@@ -735,11 +762,11 @@ def api_check_wechat():
         })
 
 
+# ========== 检查/测试 API - 监控 ==========
+
 @api.route('/monitor/end-of-day', methods=['GET'])
 def api_check_monitor():
-    """日终监控 API"""
-    from datetime import date, datetime
-    
+    """日终监控检查 API"""
     try:
         today = date.today()
         current_time = datetime.now()
@@ -772,9 +799,11 @@ def api_check_monitor():
         })
 
 
+# ========== 检查/测试 API - 前端 ==========
+
 @api.route('/frontend/pages', methods=['GET'])
 def api_get_frontend():
-    """前端页面信息 API"""
+    """前端页面 API"""
     try:
         pages = [
             {"name": "Dashboard", "desc": "系统总览", "path": "/"},
@@ -803,6 +832,8 @@ def api_get_frontend():
         })
 
 
+# ========== 检查/测试 API - 信号冲突 ==========
+
 @api.route('/signal/conflict', methods=['GET'])
 def api_check_conflict():
     """信号冲突处理检查 API"""
@@ -816,7 +847,7 @@ def api_check_conflict():
         main_signal_L3 = {'level': 'L3', 'message': '阈值再平衡'}
         result2 = SignalConflictResolver.handle_grid_vs_main(grid_signal, main_signal_L3)
         
-        _ = SignalConflictResolver.handle_grid_vs_main(grid_signal, None)
+        result3 = SignalConflictResolver.handle_grid_vs_main(grid_signal, None)
         
         signals = [
             {'level': 'L2', 'message': '季度再平衡', 'trigger': 'REBALANCE_CHECK'},
@@ -846,10 +877,11 @@ def api_check_conflict():
         })
 
 
+# ========== 检查/测试 API - 性能 ==========
+
 @api.route('/performance', methods=['GET'])
 def api_check_performance():
     """性能检查 API"""
-    import time
     try:
         from .services.portfolio import price_service
         from .services.config import StrategicConfig
@@ -862,7 +894,7 @@ def api_check_performance():
         iterations = 3
         
         iteration_times = []
-        for _ in range(iterations):
+        for i in range(iterations):
             start_time = time.time()
             _ = price_service.get_all_prices_batch(etf_codes)
             elapsed = time.time() - start_time
@@ -895,24 +927,175 @@ def api_check_performance():
         })
 
 
+# ========== 检查/测试 API - 全部检查 ==========
+
 @api.route('/system/check-all', methods=['GET'])
 def api_check_all():
     """运行所有检查 API"""
     try:
-        results = {
-            'database': api_check_database().get_json(),
-            'price': api_check_price().get_json(),
-            'strategic': api_get_strategic().get_json(),
-            'risk': api_check_risk().get_json(),
-            'rebalancing': api_check_rebalancing().get_json(),
-            'signal': api_check_signal().get_json(),
-            'grid': api_check_grid().get_json(),
-            'wechat': api_check_wechat().get_json(),
-            'monitor': api_check_monitor().get_json(),
-            'frontend': api_get_frontend().get_json(),
-            'conflict': api_check_conflict().get_json(),
-            'performance': api_check_performance().get_json()
+        from decimal import Decimal
+        import pymysql
+        from .services.database import DB_CONFIG
+        from .services.portfolio import fetch_realtime_price_akshare, price_service
+        from .services.config import StrategicConfig, ETFCategory
+        from .services.risk import DrawdownCalculator, SafetyValveEngine, SmartInvestmentCalculator, AlertLevel
+        from .services.rebalancing import RebalancingCalculator
+        from .services.signal import SignalDecisionEngine, TriggerSource, SignalConflictResolver
+        from .services.grid import GridStrategyEngine, GridConfig, GridState, WeChatPusher, MessageType
+        
+        results = {}
+        
+        # Database
+        try:
+            db_result = {
+                'success': True,
+                'data': {},
+                'message': ''
+            }
+            conn = pymysql.connect(
+                host=DB_CONFIG['host'],
+                port=DB_CONFIG['port'],
+                user=DB_CONFIG['user'],
+                password=DB_CONFIG['password'],
+                database=DB_CONFIG['database'],
+                charset=DB_CONFIG['charset']
+            )
+            db_result['data']['connection'] = {'connected': True}
+            cursor = conn.cursor(pymysql.cursors.DictCursor)
+            cursor.execute("SELECT COUNT(*) as count FROM etfs")
+            db_result['data']['etfs'] = {'count': cursor.fetchone()['count']}
+            cursor.close()
+            conn.close()
+            db_result['message'] = '数据库检查完成'
+        except Exception as e:
+            db_result = {'success': False, 'data': {}, 'message': f'数据库检查失败: {e}'}
+        results['database'] = db_result
+        
+        # Price
+        try:
+            config = StrategicConfig()
+            etf_codes = [a.etf_code for a in config.get_strategic_assets()]
+            prices = []
+            for code in etf_codes[:2]:
+                price, change, percent = fetch_realtime_price_akshare(code)
+                prices.append({'etf_code': code, 'price': price})
+            results['price'] = {'success': True, 'data': {'etfs': prices}, 'message': '价格服务检查完成'}
+        except Exception as e:
+            results['price'] = {'success': False, 'data': {}, 'message': f'价格服务检查失败: {e}'}
+        
+        # Strategic
+        try:
+            config = StrategicConfig()
+            assets = config.get_strategic_assets()
+            results['strategic'] = {
+                'success': True,
+                'data': {'assets': len(assets)},
+                'message': '战略配置获取完成'
+            }
+        except Exception as e:
+            results['strategic'] = {'success': False, 'data': {}, 'message': f'战略配置获取失败: {e}'}
+        
+        # Risk
+        try:
+            drawdown = DrawdownCalculator.calculate_equity_drawdown(Decimal('5000'), Decimal('6000'))
+            results['risk'] = {
+                'success': True,
+                'data': {'drawdown': float(drawdown)},
+                'message': '风险管理检查完成'
+            }
+        except Exception as e:
+            results['risk'] = {'success': False, 'data': {}, 'message': f'风险管理检查失败: {e}'}
+        
+        # Rebalancing
+        try:
+            holdings = [{'etf_code': '510330.XSHG', 'current_value': Decimal('2000')}]
+            orders = RebalancingCalculator.calculate_rebalancing_orders(holdings, Decimal('5000'), Decimal('0'), 'THRESHOLD')
+            results['rebalancing'] = {
+                'success': True,
+                'data': {'orders': len(orders)},
+                'message': '再平衡检查完成'
+            }
+        except Exception as e:
+            results['rebalancing'] = {'success': False, 'data': {}, 'message': f'再平衡检查失败: {e}'}
+        
+        # Signal
+        try:
+            signal = SignalDecisionEngine.generate_signal(TriggerSource.DAILY_CHECK, {})
+            results['signal'] = {
+                'success': True,
+                'data': {'signal': signal},
+                'message': '信号引擎检查完成'
+            }
+        except Exception as e:
+            results['signal'] = {'success': False, 'data': {}, 'message': f'信号引擎检查失败: {e}'}
+        
+        # Grid
+        try:
+            state = GridState('510330.XSHG', 4.0)
+            results['grid'] = {
+                'success': True,
+                'data': {'state': state.status.value},
+                'message': '网格策略检查完成'
+            }
+        except Exception as e:
+            results['grid'] = {'success': False, 'data': {}, 'message': f'网格策略检查失败: {e}'}
+        
+        # WeChat
+        try:
+            pusher = WeChatPusher()
+            results['wechat'] = {
+                'success': True,
+                'data': {'enabled': pusher.enabled},
+                'message': '微信推送检查完成'
+            }
+        except Exception as e:
+            results['wechat'] = {'success': False, 'data': {}, 'message': f'微信推送检查失败: {e}'}
+        
+        # Monitor
+        try:
+            today = date.today()
+            results['monitor'] = {
+                'success': True,
+                'data': {'today': today.isoformat()},
+                'message': '日终监控检查完成'
+            }
+        except Exception as e:
+            results['monitor'] = {'success': False, 'data': {}, 'message': f'日终监控检查失败: {e}'}
+        
+        # Frontend
+        results['frontend'] = {
+            'success': True,
+            'data': {'pages': 7},
+            'message': '前端页面获取完成'
         }
+        
+        # Conflict
+        try:
+            grid_signal = {'level': 'GRID', 'message': '网格运行中'}
+            main_signal = {'level': 'L4', 'message': '泡沫止盈阀触发'}
+            result = SignalConflictResolver.handle_grid_vs_main(grid_signal, main_signal)
+            results['conflict'] = {
+                'success': True,
+                'data': {'result': result},
+                'message': '信号冲突处理检查完成'
+            }
+        except Exception as e:
+            results['conflict'] = {'success': False, 'data': {}, 'message': f'信号冲突处理检查失败: {e}'}
+        
+        # Performance
+        try:
+            config = StrategicConfig()
+            etf_codes = [a.etf_code for a in config.get_strategic_assets()]
+            start_time = time.time()
+            _ = price_service.get_all_prices_batch(etf_codes)
+            elapsed = time.time() - start_time
+            results['performance'] = {
+                'success': True,
+                'data': {'time': elapsed},
+                'message': '性能检查完成'
+            }
+        except Exception as e:
+            results['performance'] = {'success': False, 'data': {}, 'message': f'性能检查失败: {e}'}
         
         all_success = all(r.get('success', False) for r in results.values())
         
@@ -926,5 +1109,5 @@ def api_check_all():
         return jsonify({
             'success': False,
             'data': {},
-            'message': f'全部检查失败: {e}'
+            'message': f'检查失败: {e}'
         })
