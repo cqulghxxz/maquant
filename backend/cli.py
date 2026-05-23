@@ -183,7 +183,7 @@ def test_0_database_init():
 # ==================== 1. 价格获取测试 ====================
 def test_1_price_service():
     """1. 价格获取测试 - 调用 check_price"""
-    print_title("1. 价格获取", "💹")
+    print_title("1. 价格服务", "💹")
 
     try:
         from app.checkers import check_price
@@ -197,28 +197,27 @@ def test_1_price_service():
 
         data = result['data']
 
-        print(f"{Colors.MAGENTA}📊 价格服务检查:{Colors.RESET}")
+        print(f"{Colors.MAGENTA}� 测试ETF价格获取:{Colors.RESET}")
+        print_line()
+        print(f"{Colors.BOLD}{'ETF':<15} {'价格':<10} {'涨跌':<10} {'幅度'}{Colors.RESET}")
         print_line()
 
-        service = data.get('service', {})
-        print(f"   {Colors.CYAN}服务状态: {service.get('status', 'N/A')}{Colors.RESET}")
-        print(f"   {Colors.CYAN}价格源: {service.get('source', 'N/A')}{Colors.RESET}")
-        print(f"   {Colors.CYAN}缓存: {service.get('cache', 'N/A')}{Colors.RESET}")
+        for etf in data.get('etfs', []):
+            code = etf.get('etf_code', 'N/A')
+            price = etf.get('price', 0)
+            change = etf.get('change', 0)
+            percent = etf.get('percent', 0)
+            
+            if price:
+                sign = "+" if change >= 0 else ""
+                c = Colors.GREEN if change >= 0 else Colors.RED
+                print(f"{code:<15} {Colors.GREEN}{price:<10.3f} {c}{sign}{change:<9.3f} {sign}{percent:.2f}%{Colors.RESET}")
+            else:
+                print(f"{code:<15} {Colors.YELLOW}获取失败{Colors.RESET}")
 
-        prices = data.get('prices', {})
-        print(f"\n   {Colors.BOLD}{'ETF代码':<15} {'最新价':<10} {'涨跌额':<10} {'涨跌幅'}{Colors.RESET}")
-        print_line()
-        for etf_code, price_info in prices.items():
-            change = price_info.get('change', 0)
-            percent = price_info.get('percent', 0)
-            change_color = Colors.GREEN if change >= 0 else Colors.RED
-            print(f"   {etf_code:<15} {price_info.get('price', 0):>8.3f}   {change_color}{change:>+8.3f}   {change_color}{percent:>+6.2f}%{Colors.RESET}")
-
-        cache = data.get('cache', {})
-        if cache.get('enabled'):
-            print(f"\n   {Colors.GREEN}✓ 缓存已启用{Colors.RESET}")
-            print(f"   {Colors.CYAN}  命中: {cache.get('hits', 0)}{Colors.RESET}")
-            print(f"   {Colors.CYAN}  未命中: {cache.get('misses', 0)}{Colors.RESET}")
+        print(f"\n{Colors.MAGENTA}🔄 测试缓存机制...{Colors.RESET}")
+        cached_price = data.get('cache_hit', 0)
+        print(f"   {Colors.CYAN}缓存命中: ¥{cached_price:.3f}{Colors.RESET}")
 
         print_ok()
 
@@ -713,7 +712,7 @@ def test_9_all():
     test_portfolio_monitor()
     test_8_frontend()
     test_S_signal_conflict()
-    test_P_performance()
+    test_A_performance()
 
     print(f"\n{Colors.BOLD}{Colors.CYAN}{'=' * 72}{Colors.RESET}")
     print(f"{Colors.BOLD}{Colors.CYAN}  ✅ {'全部测试完成':^58}  ✅{Colors.RESET}")
