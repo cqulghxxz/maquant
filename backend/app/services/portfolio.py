@@ -28,12 +28,16 @@ import logging
 import time
 import random
 import threading
+import warnings
 from typing import Optional, Tuple, Dict, List
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import pandas as pd
 
 logger = logging.getLogger(__name__)
+
+# 屏蔽akshare的pandas版本警告
+warnings.filterwarnings('ignore', message='为了支持更多特性，请将 Pandas 升级到 .*')
 
 # AKShare可用性检查
 try:
