@@ -332,3 +332,233 @@ class PortfolioCalculator:
 
         except Exception as e:
             logger.error(f"计算组合 {portfolio_id} 指标失败: {str(e)}")
+
+
+class PortfolioAnalytics:
+    """
+    投资组合分析服务
+    
+    功能：
+    - 组合概览查询
+    - 持仓收益明细
+    - 风险指标分析
+    - 再平衡建议生成
+    """
+    
+    def get_portfolio_overview(self, portfolio_id: int = 1) -> Optional[Dict]:
+        """
+        获取投资组合概览
+        
+        Returns:
+            {
+                'name': '组合名称',
+                'initial_capital': 300000.00,
+                'current_total_assets': 164062.10,
+                'cash_balance': 17120.00,
+                'total_return_pct': -45.31,
+                'created_at': datetime
+            }
+        """
+        from .database import get_db_connection
+        
+        try:
+            connection = get_db_connection()
+            if not connection:
+                return None
+            
+            cursor = connection.cursor(dictionary=True)
+            cursor.execute("""
+                SELECT name, initial_capital, current_total_assets, cash_balance, created_at
+                FROM portfolios WHERE id = %s
+            """, (portfolio_id,))
+            portfolio = cursor.fetchone()
+            
+            if not portfolio:
+                cursor.close()
+                connection.close()
+                return None
+            
+            initial = float(portfolio['initial_capital'])
+            current = float(portfolio['current_total_assets'])
+            total_return_pct = (current - initial) / initial * 100
+            
+            result = {
+                'name': portfolio['name'],
+                'initial_capital': initial,
+                'current_total_assets': current,
+                'cash_balance': float(portfolio['cash_balance']),
+                'total_return_pct': total_return_pct,
+                'created_at': portfolio['created_at']
+            }
+            
+            cursor.close()
+            connection.close()
+            return result
+            
+        except Exception as e:
+            logger.error(f"获取组合概览失败: {str(e)}")
+            return None
+    
+    def get_holdings_detail(self, portfolio_id: int = 1) -> List[Dict]:
+        """
+        获取持仓明细
+        
+        Returns:
+            [
+                {
+                    'etf_code': '510330.XSHG',
+                    'etf_name': '沪深300ETF',
+                    'quantity': 11500.00,
+                    'current_weight': 0.1938,
+                    'target_weight': 0.2000,
+                    'weight_deviation': 0.0062,
+                    'pnl_percentage': 0.0382,
+                    'market_value': 32424.00
+                }
+            ]
+        """
+        from .database import get_db_connection
+        
+        try:
+            connection = get_db_connection()
+            if not connection:
+                return []
+            
+            cursor = connection.cursor(dictionary=True)
+            cursor.execute("""
+                SELECT h.*, e.etf_code, e.etf_name
+                FROM holdings h
+                JOIN etfs e ON h.etf_id = e.id
+                WHERE h.portfolio_id = %s
+                ORDER BY h.pnl_percentage DESC
+            """, (portfolio_id,))
+            holdings = cursor.fetchall()
+            
+            result = []
+            for h in holdings:
+                result.append({
+                    'etf_code': h['etf_code'],
+                    'etf_name': h['etf_name'],
+                    'quantity': float(h['quantity']),
+                    'current_weight': float(h['current_weight']),
+                    'target_weight': float(h['target_weight']),
+                    'weight_deviation': float(h['weight_deviation']),
+                    'pnl_percentage': float(h['pnl_percentage']),
+                    'market_value': float(h['market_value'])
+                })
+            
+            cursor.close()
+            connection.close()
+            return result
+            
+        except Exception as e:
+            logger.error(f"获取持仓明细失败: {str(e)}")
+            return []
+    
+    def calculate_risk_metrics(self, portfolio_id: int = 1) -> Dict:
+        """
+        计算风险指标
+        
+        Returns:
+            {
+                'exceed_deviation_count': 2,
+                'loss_count': 1,
+                'all_holdings_profitable': False
+            }
+        """
+        from .database import get_db_connection
+        
+        try:
+            connection = get_db_connection()
+            if not connection:
+                return {}
+            
+            cursor = connection.cursor(dictionary=True)
+            
+            # 偏离超限数量
+            cursor.execute("""
+                SELECT COUNT(*) as cnt
+                FROM holdings
+                WHERE portfolio_id = %s AND ABS(weight_deviation) > 0.1
+            """, (portfolio_id,))
+            exceed_count = cursor.fetchone()['cnt']
+            
+            # 亏损数量
+            cursor.execute("""
+                SELECT COUNT(*) as cnt
+                FROM holdings
+                WHERE portfolio_id = %s AND pnl_percentage < 0
+            """, (portfolio_id,))
+            loss_count = cursor.fetchone()['cnt']
+            
+            cursor.close()
+            connection.close()
+            
+            return {
+                'exceed_deviation_count': exceed_count,
+                'loss_count': loss_count,
+                'all_holdings_profitable': loss_count == 0
+            }
+            
+        except Exception as e:
+            logger.error(f"计算风险指标失败: {str(e)}")
+            return {}
+    
+    def get_rebalancing_suggestions(self, portfolio_id: int = 1, top_n: int = 3) -> List[Dict]:
+        """
+        获取再平衡建议（偏离度 TOP N）
+        
+        Returns:
+            [
+                {
+                    'etf_code': '159915.XSHE',
+                    'deviation': 0.1661,
+                    'action': '加仓'  # 或 '减仓'
+                }
+            ]
+        """
+        from .database import get_db_connection
+        
+        try:
+            connection = get_db_connection()
+            if not connection:
+                return []
+            
+            cursor = connection.cursor(dictionary=True)
+            cursor.execute("""
+                SELECT e.etf_code, ABS(h.weight_deviation) as dev
+                FROM holdings h
+                JOIN etfs e ON h.etf_id = e.id
+                WHERE h.portfolio_id = %s
+                ORDER BY dev DESC
+                LIMIT %s
+            """, (portfolio_id, top_n))
+            top_deviations = cursor.fetchall()
+            
+            result = []
+            for row in top_deviations:
+                result.append({
+                    'etf_code': row['etf_code'],
+                    'deviation': float(row['dev']),
+                    'action': '加仓' if float(row['dev']) < 0 else '减仓'
+                })
+            
+            cursor.close()
+            connection.close()
+            return result
+            
+        except Exception as e:
+            logger.error(f"获取再平衡建议失败: {str(e)}")
+            return []
+
+
+# 全局实例
+_portfolio_analytics: Optional[PortfolioAnalytics] = None
+
+
+def get_portfolio_analytics() -> PortfolioAnalytics:
+    """获取组合分析服务实例"""
+    global _portfolio_analytics
+    if _portfolio_analytics is None:
+        _portfolio_analytics = PortfolioAnalytics()
+    return _portfolio_analytics
