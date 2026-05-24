@@ -3,8 +3,10 @@ MAQuant Backend Application
 """
 
 import os
+import atexit
 from flask import Flask
 from .services.database import db, validate_db_config
+from .services.scheduler import start_price_scheduler, stop_price_scheduler
 import logging
 
 logger = logging.getLogger(__name__)
@@ -41,6 +43,13 @@ def create_app():
     # 注册蓝图
     from .routes import api
     app.register_blueprint(api)
+    
+    # 启动价格更新调度器（每3分钟更新一次）
+    interval = int(os.getenv('PRICE_UPDATE_INTERVAL', 180))  # 默认180秒
+    start_price_scheduler(interval)
+    
+    # 应用退出时停止调度器
+    atexit.register(stop_price_scheduler)
     
     logger.info("MAQuant应用初始化完成")
     
