@@ -750,7 +750,7 @@ def test_S_signal_conflict():
 
 # ==================== T. 调度器测试 ====================
 def test_T_scheduler():
-    """T. 调度器测试 - 手动调用测试"""
+    """T. 调度器测试 - 测试定时更新功能"""
     print_title("调度器测试", "⏰")
     
     try:
@@ -765,35 +765,54 @@ def test_T_scheduler():
         print(f"{Colors.MAGENTA}📊 调度器功能测试:{Colors.RESET}")
         print_line()
         
-        # 测试1: 创建并启动调度器
-        print(f"\n{Colors.CYAN}1️⃣ 创建调度器实例 (间隔30秒):{Colors.RESET}")
-        scheduler = PriceUpdateScheduler(interval=30)
-        print(f"   {Colors.GREEN}✓ 创建成功{Colors.RESET}")
-        print(f"   间隔: {scheduler.interval}秒")
-        print(f"   运行状态: {scheduler.is_running()}")
+        # 测试1: 检查全局调度器状态
+        print(f"\n{Colors.CYAN}1️⃣ 全局调度器状态检查:{Colors.RESET}")
+        scheduler = get_price_scheduler()
+        if scheduler:
+            print(f"   {Colors.GREEN}✓ 全局调度器已启动{Colors.RESET}")
+            print(f"   运行状态: {scheduler.is_running()}")
+            print(f"   更新间隔: {scheduler.interval}秒")
+            print(f"   已执行次数: {scheduler._counter}")
+        else:
+            print(f"   {Colors.YELLOW}⚠️  全局调度器未初始化{Colors.RESET}")
+            print(f"   {Colors.CYAN}→ 启动全局调度器...{Colors.RESET}")
+            start_price_scheduler(180)
+            scheduler = get_price_scheduler()
+            print(f"   {Colors.GREEN}✓ 启动成功{Colors.RESET}")
         
-        print(f"\n{Colors.CYAN}2️⃣ 测试单次价格更新:{Colors.RESET}")
+        # 测试2: 手动触发一次价格更新
+        print(f"\n{Colors.CYAN}2️⃣ 手动触发价格更新:{Colors.RESET}")
         from app.services.portfolio import update_realtime_prices
         result = update_realtime_prices()
         print(f"   结果: {'✅成功' if result else '❌失败'}")
         
-        print(f"\n{Colors.CYAN}3️⃣ 测试全局调度器接口:{Colors.RESET}")
-        scheduler_instance = get_price_scheduler()
-        if scheduler_instance:
-            print(f"   {Colors.GREEN}✓ 全局调度器已存在{Colors.RESET}")
-            print(f"   运行状态: {scheduler_instance.is_running()}")
-            print(f"   执行次数: {scheduler_instance._counter}")
-        else:
-            print(f"   {Colors.YELLOW}⚠️  全局调度器未初始化{Colors.RESET}")
+        # 测试3: 验证数据库更新
+        print(f"\n{Colors.CYAN}3️⃣ 数据库更新验证:{Colors.RESET}")
+        from app.services.database import get_db_connection
+        conn = get_db_connection()
+        if conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT etf_code, current_price, last_price_update FROM etfs ORDER BY etf_code")
+            rows = cursor.fetchall()
+            print(f"   {Colors.BOLD}{'ETF代码':<15} {'价格':<10} {'更新时间'}{Colors.RESET}")
+            print(f"   {'-'*45}")
+            for row in rows:
+                print(f"   {row[0]:<15} {row[1]:<10.3f} {row[2]}")
+            cursor.close()
+            conn.close()
         
-        print(f"\n{Colors.CYAN}4️⃣ 模拟调度器运行流程:{Colors.RESET}")
+        # 测试4: 调度器运行流程说明
+        print(f"\n{Colors.CYAN}4️⃣ 调度器运行流程:{Colors.RESET}")
         print(f"   ┌─────────────────────────────────────┐")
-        print(f"   │  1. start_price_scheduler(180)      │")
-        print(f"   │  2. 立即执行第一次价格更新           │")
-        print(f"   │  3. 每3分钟自动执行下一次            │")
-        print(f"   │  4. stop_price_scheduler() 停止      │")
+        print(f"   │  Flask应用启动时自动调用             │")
+        print(f"   │  start_price_scheduler(180)         │")
+        print(f"   │  → 立即执行第一次价格更新            │")
+        print(f"   │  → 每3分钟自动执行下一次             │")
+        print(f"   │  Flask退出时自动调用                 │")
+        print(f"   │  stop_price_scheduler()              │")
         print(f"   └─────────────────────────────────────┘")
         
+        # 测试5: 环境变量配置检查
         print(f"\n{Colors.CYAN}5️⃣ 环境变量配置检查:{Colors.RESET}")
         interval_env = os.getenv('PRICE_UPDATE_INTERVAL', '180')
         print(f"   PRICE_UPDATE_INTERVAL: {interval_env}秒")
