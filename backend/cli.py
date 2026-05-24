@@ -739,7 +739,7 @@ def test_P_profit():
         # 3. 风险检查
         print(f"\n{Colors.MAGENTA}⚠️  风险检查:{Colors.RESET}")
         print_line()
-        risk = analytics.calculate_risk_metrics()
+        risk = analytics.get_risk_metrics()
         
         if risk:
             if risk['exceed_deviation_count'] > 0:
