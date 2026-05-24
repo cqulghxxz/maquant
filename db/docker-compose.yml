@@ -50,4 +50,5 @@ services:
 # 网络配置
 networks:
   maquant_maquant-network:
-    external: true
+    name: maquant_maquant-network
+    driver: bridge
