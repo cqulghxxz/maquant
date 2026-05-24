@@ -38,7 +38,8 @@ def print_header():
     print(f"  {Colors.YELLOW}8.{Colors.RESET} ⏰ 日终监控测试")
     print(f"  {Colors.YELLOW}9.{Colors.RESET} 🌐 前端页面验证")
     print(f"  {Colors.YELLOW}S.{Colors.RESET} ⚠️  信号冲突处理测试")
-    print(f"  {Colors.YELLOW}P.{Colors.RESET} ⚡ 性能基准测试")
+    print(f"  {Colors.YELLOW}P.{Colors.RESET} 💰 持仓收益测试")
+    print(f"  {Colors.YELLOW}O.{Colors.RESET} ⚡ 性能基准测试")
     print(f"  {Colors.YELLOW}T.{Colors.RESET} ⏰ 调度器测试")
     print(f"  {Colors.YELLOW}A.{Colors.RESET} 🏆 运行全部测试")
     print(f"  {Colors.RED}X.{Colors.RESET} 👋 退出")
@@ -664,6 +665,161 @@ def test_portfolio_monitor():
         print(f"{Colors.RED}{e}{Colors.RESET}")
         traceback.print_exc()
 
+# ==================== P. 持仓收益测试 ====================
+def test_P_profit():
+    """P. 持仓收益测试 - 独立收益分析"""
+    print_title("持仓收益测试", "💰")
+    
+    try:
+        from app.services.database import get_db_connection
+        from datetime import datetime
+        
+        connection = get_db_connection()
+        if not connection:
+            print(f"{Colors.RED}❌ 数据库连接失败{Colors.RESET}")
+            return
+        
+        cursor = connection.cursor(dictionary=True)
+        
+        # 1. 投资组合概览
+        print(f"\n{Colors.MAGENTA}💼 投资组合概览:{Colors.RESET}")
+        print_line()
+        cursor.execute("""
+            SELECT name, initial_capital, current_total_assets, cash_balance, created_at
+            FROM portfolios WHERE status = 'ACTIVE' LIMIT 1
+        """)
+        portfolio = cursor.fetchone()
+        
+        if portfolio:
+            initial = float(portfolio['initial_capital'])
+            current = float(portfolio['current_total_assets'])
+            cash = float(portfolio['cash_balance'])
+            total_return = (current - initial) / initial * 100
+            
+            print(f"   组合名称: {Colors.CYAN}{portfolio['name']}{Colors.RESET}")
+            print(f"   初始资金: {Colors.YELLOW}¥{initial:,.2f}{Colors.RESET}")
+            print(f"   当前总资产: {Colors.YELLOW}¥{current:,.2f}{Colors.RESET}")
+            print(f"   现金余额: {Colors.YELLOW}¥{cash:,.2f}{Colors.RESET}")
+            
+            return_color = Colors.GREEN if total_return >= 0 else Colors.RED
+            print(f"   累计收益率: {return_color}{total_return:+.2f}%{Colors.RESET}")
+            print(f"   创建日期: {portfolio['created_at']}")
+        else:
+            print(f"   {Colors.RED}❌ 未找到活跃投资组合{Colors.RESET}")
+            cursor.close()
+            connection.close()
+            return
+        
+        # 2. 持仓收益明细
+        print(f"\n{Colors.MAGENTA}📊 持仓收益明细:{Colors.RESET}")
+        print_line()
+        cursor.execute("""
+            SELECT h.*, e.etf_code, e.etf_name, e.asset_class
+            FROM holdings h 
+            JOIN etfs e ON h.etf_id = e.id 
+            WHERE h.portfolio_id = 1
+            ORDER BY h.pnl_percentage DESC
+        """)
+        holdings = cursor.fetchall()
+        
+        if not holdings:
+            print(f"   {Colors.YELLOW}⚠ 暂无持仓数据{Colors.RESET}")
+        else:
+            # 表头
+            print(f"   {Colors.BOLD}{'ETF':<15} {'当前持仓':<10} {'当前权重':<10} {'目标权重':<10} {'偏离度':<10} {'持仓收益'}{Colors.RESET}")
+            print(f"   {Colors.BOLD}{'':15} {'份额':<10} {'占比':<10} {'占比':<10} {'偏离':<10} {'收益率'}{Colors.RESET}")
+            print_line()
+            
+            total_pnl = 0
+            total_value = 0
+            
+            for h in holdings:
+                code = h['etf_code']
+                name = h['etf_name']
+                shares = float(h['quantity'])
+                current_weight = float(h['current_weight'])
+                target_weight = float(h['target_weight'])
+                deviation = float(h['weight_deviation'])
+                pnl_pct = float(h['pnl_percentage']) * 100
+                market_value = float(h['market_value'])
+                
+                # 颜色
+                dev_color = Colors.RED if abs(deviation) > 0.1 else Colors.YELLOW if abs(deviation) > 0.05 else Colors.GREEN
+                pnl_color = Colors.GREEN if pnl_pct >= 0 else Colors.RED
+                weight_color = Colors.RED if abs(deviation) > 0.1 else Colors.GREEN
+                
+                print(f"   {Colors.CYAN}{code:<15}{Colors.RESET}")
+                print(f"   {'':15}{shares:>8.2f}    {current_weight*100:>6.2f}%    {target_weight*100:>6.2f}%    {dev_color}{deviation*100:>6.2f}%    {pnl_color}{pnl_pct:>+6.2f}%{Colors.RESET}")
+                
+                total_pnl += market_value * (pnl_pct / 100)
+                total_value += market_value
+            
+            print_line()
+            
+            # 汇总
+            portfolio_pnl = total_pnl
+            portfolio_pnl_pct = (total_pnl / (total_value - total_pnl)) * 100 if total_value > total_pnl else 0
+            pnl_color = Colors.GREEN if portfolio_pnl >= 0 else Colors.RED
+            
+            print(f"   {Colors.BOLD}持仓市值: ¥{total_value:,.2f}{Colors.RESET}")
+            print(f"   {Colors.BOLD}持仓收益: {pnl_color}¥{portfolio_pnl:+,.2f} ({portfolio_pnl_pct:+.2f}%){Colors.RESET}")
+        
+        # 3. 风险指标
+        print(f"\n{Colors.MAGENTA}⚠️  风险检查:{Colors.RESET}")
+        print_line()
+        
+        # 检查偏离度超限
+        cursor.execute("""
+            SELECT COUNT(*) as cnt FROM holdings 
+            WHERE portfolio_id = 1 AND ABS(weight_deviation) > 0.1
+        """)
+        exceed_count = cursor.fetchone()['cnt']
+        
+        if exceed_count > 0:
+            print(f"   {Colors.RED}⚠️  偏离超限ETF: {exceed_count}只 (阈值±10%){Colors.RESET}")
+        else:
+            print(f"   {Colors.GREEN}✓  所有ETF偏离度在正常范围内{Colors.RESET}")
+        
+        # 检查负收益ETF
+        cursor.execute("""
+            SELECT COUNT(*) as cnt FROM holdings 
+            WHERE portfolio_id = 1 AND pnl_percentage < 0
+        """)
+        loss_count = cursor.fetchone()['cnt']
+        
+        if loss_count > 0:
+            print(f"   {Colors.RED}⚠️  亏损ETF: {loss_count}只{Colors.RESET}")
+        else:
+            print(f"   {Colors.GREEN}✓  所有持仓均盈利{Colors.RESET}")
+        
+        # 4. 再平衡建议
+        print(f"\n{Colors.MAGENTA}🔄 再平衡建议:{Colors.RESET}")
+        print_line()
+        
+        cursor.execute("""
+            SELECT etf_code, ABS(weight_deviation) as dev
+            FROM holdings h
+            JOIN etfs e ON h.etf_id = e.id
+            WHERE h.portfolio_id = 1
+            ORDER BY dev DESC
+            LIMIT 3
+        """)
+        top_deviations = cursor.fetchall()
+        
+        for i, row in enumerate(top_deviations, 1):
+            action = "加仓" if row['dev'] < 0 else "减仓"
+            print(f"   {i}. {row['etf_code']}: 偏离度{row['dev']*100:.2f}% → {action}")
+        
+        cursor.close()
+        connection.close()
+        
+        print_ok()
+        
+    except Exception as e:
+        print_fail()
+        print(f"{Colors.RED}{e}{Colors.RESET}")
+        traceback.print_exc()
+
 # ==================== 9. 前端页面 ====================
 def test_8_frontend():
     """8. 前端页面 - UI验证"""
@@ -908,8 +1064,10 @@ def run_test(option):
         '9': test_8_frontend,
         's': test_S_signal_conflict,
         'S': test_S_signal_conflict,
-        'p': test_A_performance,
-        'P': test_A_performance,
+        'p': test_P_profit,
+        'P': test_P_profit,
+        'o': test_A_performance,
+        'O': test_A_performance,
         't': test_T_scheduler,
         'T': test_T_scheduler,
         'a': test_9_all,
