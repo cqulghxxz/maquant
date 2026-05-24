@@ -39,6 +39,7 @@ def print_header():
     print(f"  {Colors.YELLOW}9.{Colors.RESET} 🌐 前端页面验证")
     print(f"  {Colors.YELLOW}S.{Colors.RESET} ⚠️  信号冲突处理测试")
     print(f"  {Colors.YELLOW}P.{Colors.RESET} ⚡ 性能基准测试")
+    print(f"  {Colors.YELLOW}T.{Colors.RESET} ⏰ 调度器测试")
     print(f"  {Colors.YELLOW}A.{Colors.RESET} 🏆 运行全部测试")
     print(f"  {Colors.RED}X.{Colors.RESET} 👋 退出")
     print(f"{Colors.BOLD}{Colors.CYAN}{'=' * 72}{Colors.RESET}\n")
@@ -747,6 +748,64 @@ def test_S_signal_conflict():
         print(f"{Colors.RED}{e}{Colors.RESET}")
         traceback.print_exc()
 
+# ==================== T. 调度器测试 ====================
+def test_T_scheduler():
+    """T. 调度器测试 - 手动调用测试"""
+    print_title("调度器测试", "⏰")
+    
+    try:
+        from app.services.scheduler import (
+            PriceUpdateScheduler, 
+            start_price_scheduler, 
+            stop_price_scheduler, 
+            get_price_scheduler
+        )
+        import time
+        
+        print(f"{Colors.MAGENTA}📊 调度器功能测试:{Colors.RESET}")
+        print_line()
+        
+        # 测试1: 创建并启动调度器
+        print(f"\n{Colors.CYAN}1️⃣ 创建调度器实例 (间隔30秒):{Colors.RESET}")
+        scheduler = PriceUpdateScheduler(interval=30)
+        print(f"   {Colors.GREEN}✓ 创建成功{Colors.RESET}")
+        print(f"   间隔: {scheduler.interval}秒")
+        print(f"   运行状态: {scheduler.is_running()}")
+        
+        print(f"\n{Colors.CYAN}2️⃣ 测试单次价格更新:{Colors.RESET}")
+        from app.services.portfolio import update_realtime_prices
+        result = update_realtime_prices()
+        print(f"   结果: {'✅成功' if result else '❌失败'}")
+        
+        print(f"\n{Colors.CYAN}3️⃣ 测试全局调度器接口:{Colors.RESET}")
+        scheduler_instance = get_price_scheduler()
+        if scheduler_instance:
+            print(f"   {Colors.GREEN}✓ 全局调度器已存在{Colors.RESET}")
+            print(f"   运行状态: {scheduler_instance.is_running()}")
+            print(f"   执行次数: {scheduler_instance._counter}")
+        else:
+            print(f"   {Colors.YELLOW}⚠️  全局调度器未初始化{Colors.RESET}")
+        
+        print(f"\n{Colors.CYAN}4️⃣ 模拟调度器运行流程:{Colors.RESET}")
+        print(f"   ┌─────────────────────────────────────┐")
+        print(f"   │  1. start_price_scheduler(180)      │")
+        print(f"   │  2. 立即执行第一次价格更新           │")
+        print(f"   │  3. 每3分钟自动执行下一次            │")
+        print(f"   │  4. stop_price_scheduler() 停止      │")
+        print(f"   └─────────────────────────────────────┘")
+        
+        print(f"\n{Colors.CYAN}5️⃣ 环境变量配置检查:{Colors.RESET}")
+        interval_env = os.getenv('PRICE_UPDATE_INTERVAL', '180')
+        print(f"   PRICE_UPDATE_INTERVAL: {interval_env}秒")
+        print(f"   配置文件: .env")
+        
+        print_ok()
+        
+    except Exception as e:
+        print_fail()
+        print(f"{Colors.RED}{e}{Colors.RESET}")
+        traceback.print_exc()
+
 # ==================== 性能测试 ====================
 def test_A_performance():
     """性能测试"""
@@ -832,6 +891,8 @@ def run_test(option):
         'S': test_S_signal_conflict,
         'p': test_A_performance,
         'P': test_A_performance,
+        't': test_T_scheduler,
+        'T': test_T_scheduler,
         'a': test_9_all,
         'A': test_9_all,
     }
