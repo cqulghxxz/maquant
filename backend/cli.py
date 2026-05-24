@@ -549,8 +549,15 @@ def test_6_grid_strategy():
         ]
         
         for tc in test_cases:
+            # 将字典转换为GridState对象
+            grid_state = GridState(
+                etf_code=tc['etf_code'],
+                current_price=tc['reference_price']
+            )
+            grid_state.current_price = tc['current_price']
+            
             change = (tc['current_price'] - tc['reference_price']) / tc['reference_price']
-            broken = GridStrategyEngine.check_breakage(tc)
+            broken = GridStrategyEngine.check_breakage(grid_state)
             status = "🟥 破网" if broken else "🟢 正常"
             print(f"   {tc['etf_code']}: 价格{tc['current_price']}({change:+.1%}) - {status}")
         
@@ -594,7 +601,7 @@ def test_7_wechat_push():
     print_title("7. 微信推送", "💬")
     
     try:
-        from app.services.grid import WeChatPusher, MessageType
+        from app.services.wechat import WeChatPusher, MessageType
         
         pusher = WeChatPusher()
         print(f"   推送器: {Colors.GREEN}已初始化{Colors.RESET}")
