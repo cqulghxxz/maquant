@@ -117,7 +117,7 @@ class PriceService:
             return cached
 
         if symbol not in self.etf_mapping:
-            return self._get_mock_price(symbol), 0.0, 0.0
+            return self._get_mock_price(symbol)
 
         ak_code = self.etf_mapping[symbol]
         price, change, percent = _get_all_etf_prices_cached(ak_code)
@@ -126,7 +126,7 @@ class PriceService:
             self.set_cached_price(symbol, price, change, percent)
             return price, change, percent
 
-        return self._get_mock_price(symbol), 0.0, 0.0
+        return self._get_mock_price(symbol)
 
     def get_all_prices_batch(self, symbols: List[str]) -> Dict[str, Tuple[float, float, float]]:
         """批量获取多个ETF价格（并发）"""
@@ -141,19 +141,23 @@ class PriceService:
                 results[symbol] = price
             return results
 
-    def _get_mock_price(self, symbol: str) -> float:
-        """生成模拟价格"""
+    def _get_mock_price(self, symbol: str) -> Tuple[float, float, float]:
+        """生成模拟价格（包含涨跌额和涨跌幅）"""
         base_prices = {
-            '159915.XSHE': 2.0,
+            '159915.XSHE': 3.946,
             '159920.XSHE': 1.2,
-            '510500.XSHG': 5.5,
-            '511260.XSHG': 101.5,
-            '513100.XSHG': 12.8,
-            '510330.XSHG': 9.3,
-            '513500.XSHG': 5.2,
+            '510500.XSHG': 8.658,
+            '511260.XSHG': 135.475,
+            '513100.XSHG': 2.146,
+            '510330.XSHG': 5.064,
+            '513500.XSHG': 2.485,
         }
         base = base_prices.get(symbol, 10.0)
-        return round(base * random.uniform(0.99, 1.01), 3)
+        # 生成-2%到+2%之间的随机涨跌幅
+        percent_change = random.uniform(-2, 2)
+        price = round(base * (1 + percent_change / 100), 3)
+        change = round(price - base, 3)
+        return price, change, percent_change
 
 
 # 全局ETF数据缓存
