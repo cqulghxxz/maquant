@@ -1,3 +1,329 @@
+/* ================================================================================
+ *                          MaQuant 量化投资系统数据库初始化脚本
+ * ================================================================================
+ * 
+ * 【文档信息】
+ *   文件名: C3-数据库初始化.sql
+ *   版本: 1.0.0
+ *   生成日期: 2026-05-24
+ *   所属系列: C系列 - 数据库相关文档
+ * 
+ * 【设计理念】
+ *   本数据库设计遵循以下核心原则：
+ *   1. 范式化设计：减少数据冗余，保证数据一致性
+ *   2. 事务支持：所有关键操作支持事务回滚
+ *   3. 索引优化：为高频查询字段创建适当索引
+ *   4. 扩展性：预留字段便于未来功能扩展
+ *   5. 业务对齐：表结构与《投资宪法》《网格投资策略》文档保持一致
+ * 
+ * 【业务模型】
+ *   MaQuant 系统采用三层业务模型：
+ *   ┌─────────────────────────────────────────┐
+ *   │          表现层（API/前端）               │
+ *   └─────────────────────────────────────────┘
+ *                       ↓↑
+ * ┌─────────────────────────────────────────┐
+ * │        服务层（Services）                │
+ * │  - config.py    : 战略配置服务          │
+ * │  - portfolio.py : 组合管理服务          │
+ * │  - rebalancing.py: 再平衡服务          │
+ * │  - risk.py     : 风险管理服务          │
+ * │  - signal.py   : 信号引擎服务          │
+ * │  - grid.py     : 网格策略服务          │
+ * │  - wechat.py   : 微信推送服务          │
+ * └─────────────────────────────────────────┘
+ *                       ↓↑
+ * ┌─────────────────────────────────────────┐
+ * │        数据层（Database）                │
+ * │  - portfolios       : 投资组合表        │
+ * │  - holdings         : 持仓明细表        │
+ * │  - etfs             : ETF基础信息表     │
+ * │  - strategic_configs: 战略配置表        │
+ * │  - rebalancing_rules: 再平衡规则表      │
+ * │  - grid_strategies  : 网格策略表        │
+ * │  - risk_events      : 风险事件表        │
+ * │  - drawdown_records: 回撤记录表        │
+ * │  - trades           : 交易记录表        │
+ * │  - grid_trades      : 网格交易表        │
+ * │  - users            : 用户表            │
+ * │  - operation_logs   : 操作日志表        │
+ * │  - rebalancing_events: 再平衡事件表     │
+ * └─────────────────────────────────────────┘
+ * 
+ * 【表结构概览】
+ * 
+ *   1. 投资组合核心表
+ *      ├── portfolios        - 投资组合主表（组合基本信息、资金规模、状态）
+ *      ├── holdings          - 持仓明细表（ETF持仓数量、成本、市值、权重）
+ *      └── strategic_configs - 战略配置表（目标权重、容忍区间、资产角色）
+ * 
+ *   2. ETF基础信息表
+ *      └── etfs             - ETF基础信息表（代码、名称、资产类别、实时价格）
+ * 
+ *   3. 策略配置表
+ *      ├── rebalancing_rules - 再平衡规则表（阈值、季度、年度再平衡配置）
+ *      └── grid_strategies  - 网格策略表（网格参数、资金、状态）
+ * 
+ *   4. 交易记录表
+ *      ├── trades           - 交易记录表（买卖交易、费用、状态）
+ *      └── grid_trades      - 网格交易表（网格档位、触发价格、方向）
+ * 
+ *   5. 风险管理表
+ *      ├── risk_events      - 风险事件表（预警、安全阀、流动性事件）
+ *      └── drawdown_records - 回撤记录表（回撤率、历史最高值）
+ * 
+ *   6. 系统辅助表
+ *      ├── users            - 用户表（用户信息、角色、权限）
+ *      ├── operation_logs   - 操作日志表（操作记录、审计追踪）
+ *      └── rebalancing_events- 再平衡事件表（再平衡执行记录）
+ * 
+ * 【初始数据说明】
+ * 
+ *   本脚本包含以下初始数据，用于测试和演示：
+ * 
+ *   ETF配置（6条）:
+ *   ├─ 510330.XSHG  沪深300ETF  权重20%  角色: 压舱石
+ *   ├─ 159915.XSHE  创业板ETF   权重20%  角色: 进攻点
+ *   ├─ 510500.XSHG  中证500ETF  权重15%  角色: 成长补充
+ *   ├─ 513100.XSHG  纳指ETF     权重20%  角色: 全球科技
+ *   ├─ 513500.XSHG  标普500ETF  权重15%  角色: 全球分散
+ *   └─ 511260.XSHG  国债ETF     权重10%  角色: 稳定器
+ * 
+ *   投资组合配置:
+ *   └─ 进取型传子组合
+ *       ├─ 初始资金: 300,000元
+ *       ├─ 投资期限: 8年
+ *       ├─ 年度定投: 30,000元/季度
+ *       ├─ 季度定投: 7,500元
+ *       └─ 状态: ACTIVE
+ * 
+ *   再平衡规则（3条）:
+ *   ├─ 阈值再平衡: 权重偏离超过容忍区间时触发
+ *   ├─ 季度再平衡: 每季度第一个交易日执行
+ *   └─ 年度再平衡: 每年1月第一个交易日执行
+ * 
+ *   网格策略（1条）:
+ *   └─ 创业板ETF网格策略
+ *       ├─ 总资金: 15,000元（占主组合约5%）
+ *       ├─ 网格数量: 7档
+ *       ├─ 价格区间: 1.8955 ~ 2.5645
+ *       └─ 状态: ACTIVE
+ * 
+ *   回撤记录（3条）:
+ *   └─ 2024年5月20-22日回撤数据
+ *       └─ 最大回撤率: 7.7%
+ * 
+ *   风险事件（1条）:
+ *   └─ 回撤预警事件
+ *       ├─ 风险等级: YELLOW
+ *       └─ 状态: TRIGGERED
+ * 
+ *   系统用户（2条）:
+ *   ├─ admin: 系统管理员
+ *   └─ user:  普通用户
+ * 
+ * ================================================================================
+ *                                  使用说明
+ * ================================================================================
+ * 
+ * 【适用场景】
+ *   1. 新环境部署：首次安装系统时初始化数据库
+ *   2. 数据库重置：清除现有数据，重新初始化
+ *   3. 环境重建：Docker容器重建后恢复数据
+ *   4. 测试环境：搭建测试环境时使用
+ * 
+ * 【前置条件】
+ *   1. MySQL 8.0+ 已安装并运行
+ *   2. 已创建数据库用户并授权
+ *   3. 已创建 maquant 数据库（UTF8MB4 编码）
+ *   4. 数据库连接信息已知（主机、端口、用户名、密码）
+ * 
+ * 【执行方法】
+ * --------------------------------------------------------------------------------
+ * 方法一：使用重定向输入（推荐）
+ * --------------------------------------------------------------------------------
+ *   # 标准格式
+ *   mysql -u<用户名> -p<密码> <数据库名> < C3-数据库初始化.sql
+ *   
+ *   # Docker 容器环境示例
+ *   docker exec -i maquant-mysql mysql -umaquant -pmaquant@lgh740729 maquant < C3-数据库初始化.sql
+ *   
+ *   # 本地环境示例
+ *   mysql -umaquant -pmaquant@lgh740729 maquant < C3-数据库初始化.sql
+ * 
+ * --------------------------------------------------------------------------------
+ * 方法二：管道方式执行
+ * --------------------------------------------------------------------------------
+ *   # 标准格式
+ *   cat C3-数据库初始化.sql | mysql -u<用户名> -p<密码> <数据库名>
+ *   
+ *   # Docker 容器环境示例
+ *   cat C3-数据库初始化.sql | docker exec -i maquant-mysql mysql -umaquant -pmaquant@lgh740729 maquant
+ * 
+ * --------------------------------------------------------------------------------
+ * 方法三：完全重建数据库（破坏性操作）
+ * --------------------------------------------------------------------------------
+ *   # 警告：此操作会删除现有数据库！
+ *   # 适用于需要完全重置的场景
+ *   
+ *   # Step 1: 删除并重建数据库
+ *   mysql -u<用户名> -p<密码> -e "DROP DATABASE IF EXISTS maquant; CREATE DATABASE maquant CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+ *   
+ *   # Step 2: 导入初始化脚本
+ *   mysql -u<用户名> -p<密码> maquant < C3-数据库初始化.sql
+ * 
+ * --------------------------------------------------------------------------------
+ * 方法四：在 MySQL 客户端中交互式执行
+ * --------------------------------------------------------------------------------
+ *   # 进入 MySQL 客户端
+ *   mysql -u<用户名> -p<密码>
+ *   
+ *   # 选择数据库
+ *   mysql> USE maquant;
+ *   
+ *   # 执行初始化脚本
+ *   mysql> SOURCE /path/to/C3-数据库初始化.sql;
+ * 
+ * --------------------------------------------------------------------------------
+ * 方法五：在 Docker 容器内执行
+ * --------------------------------------------------------------------------------
+ *   # 进入 MySQL 容器
+ *   docker exec -it maquant-mysql bash
+ *   
+ *   # 在容器内执行
+ *   mysql -umaquant -pmaquant@lgh740729 maquant < /path/to/C3-数据库初始化.sql
+ * 
+ * ================================================================================
+ *                                  注意事项
+ * ================================================================================
+ * 
+ * 【安全警告】
+ *   ⚠️  执行前请备份重要数据！
+ *   ⚠️  方法三会删除现有数据库，请谨慎使用！
+ *   ⚠️  生产环境执行前请在测试环境验证！
+ * 
+ * 【执行前提】
+ *   ✅  确保数据库字符集为 utf8mb4（支持中文和表情符号）
+ *   ✅  确保 MySQL 用户具有 CREATE、DROP、INSERT、SELECT 等权限
+ *   ✅  确保磁盘空间充足（脚本约 20KB）
+ *   ✅  确保没有其他连接正在访问数据库表
+ * 
+ * 【执行验证】
+ *   # 执行后验证表是否创建成功
+ *   mysql -u<用户名> -p<密码> <数据库名> -e "SHOW TABLES;"
+ *   
+ *   # 验证数据是否插入成功
+ *   mysql -u<用户名> -p<密码> <数据库名> -e "SELECT COUNT(*) FROM etfs;"
+ *   
+ *   # 运行测试脚本验证数据库
+ *   docker exec maquant-backend python /app/test_database_fix.py
+ * 
+ * 【故障排查】
+ *   1. 连接失败：检查用户名、密码、主机、端口是否正确
+ *   2. 权限不足：检查用户权限是否包含必要的操作
+ *   3. 字符集错误：确保数据库使用 utf8mb4 编码
+ *   4. 表已存在：脚本使用 DROP TABLE IF EXISTS，会先删除再创建
+ * 
+ * 【性能说明】
+ *   - 脚本执行时间：通常在 1-5 秒内完成
+ *   - 适用环境：开发环境、测试环境、生产环境均可
+ *   - 建议时机：系统首次部署、数据库迁移、环境重建时使用
+ * 
+ * ================================================================================
+ *                                  数据库连接信息
+ * ================================================================================
+ * 
+ * 【容器环境】
+ *   - 容器名称: maquant-mysql
+ *   - 主机端口: 3306
+ *   - 数据库名: maquant
+ *   - 用户名: maquant
+ *   - 密码: maquant@lgh740729
+ *   - 连接命令: docker exec -it maquant-mysql mysql -umaquant -pmaquant@lgh740729 maquant
+ * 
+ * 【本地环境】
+ *   - 主机: localhost 或 127.0.0.1
+ *   - 端口: 3306
+ *   - 数据库名: maquant
+ *   - 用户名: maquant
+ *   - 密码: maquant@lgh740729
+ *   - 连接命令: mysql -umaquant -pmaquant@lgh740729 maquant
+ * 
+ * 【远程环境】
+ *   - 主机: <远程服务器IP>
+ *   - 端口: 3306
+ *   - 数据库名: maquant
+ *   - 用户名: maquant
+ *   - 密码: maquant@lgh740729
+ *   - 连接命令: mysql -h<主机IP> -P3306 -umaquant -pmaquant@lgh740729 maquant
+ * 
+ * ================================================================================
+ *                                  脚本结构说明
+ * ================================================================================
+ * 
+ * 本脚本按照以下顺序执行：
+ * 
+ * 1. 【MySQL 配置初始化】
+ *    - 设置字符集为 utf8mb4
+ *    - 设置时区
+ *    - 关闭外键检查和唯一性检查（加速导入）
+ * 
+ * 2. 【表结构定义】(13张表)
+ *    - DROP TABLE IF EXISTS (删除已存在的表)
+ *    - CREATE TABLE (创建新表)
+ *    - 包含字段定义、主键、索引、外键约束
+ * 
+ * 3. 【初始数据插入】
+ *    - INSERT INTO (插入测试数据)
+ *    - 按依赖关系顺序插入
+ *    - 包含 ETF、组合、持仓、配置等数据
+ * 
+ * 4. 【MySQL 配置恢复】
+ *    - 恢复原始配置
+ *    - 开启外键检查和唯一性检查
+ * 
+ * 脚本设计特点：
+ *   - 支持幂等执行：可多次执行，每次结果一致
+ *   - 自动清理：执行前会删除已存在的表
+ *   - 事务安全：可结合事务使用
+ *   - 向后兼容：预留字段便于扩展
+ * 
+ * ================================================================================
+ *                                  相关文档
+ * ================================================================================
+ * 
+ * 本文档属于 MaQuant 量化投资系统文档集的 C 系列（数据库相关）：
+ * 
+ *   C1-数据库设计.md      - 数据库设计理念、表结构说明
+ *   C2-ER图分析.md       - 实体关系图、数据流分析
+ *   C3-数据库初始化.sql   - 本文件，数据库初始化脚本
+ * 
+ * 相关业务文档：
+ * 
+ *   A1-投资宪法.md        - 战略资产配置、再平衡规则、风险管理
+ *   A2-网格投资策略.md    - 网格策略运作机制、操作流程
+ * 
+ * ================================================================================
+ *                                  版本历史
+ * ================================================================================
+ * 
+ * 1.0.0 (2026-05-24)
+ *    - 初始版本
+ *    - 支持 13 张核心业务表
+ *    - 包含完整初始数据
+ *    - 支持多种执行方式
+ * 
+ * ================================================================================
+ *                                  联系方式
+ * ================================================================================
+ * 
+ * 系统名称: MaQuant 量化投资系统
+ * 文档维护: 开发团队
+ * 问题反馈: 通过项目管理平台提交 Issue
+ * 
+ * ================================================================================
+ */
+
 -- MySQL dump 10.13  Distrib 8.3.0, for Linux (x86_64)
 --
 -- Host: localhost    Database: maquant
@@ -106,21 +432,20 @@ CREATE TABLE `grid_strategies` (
   `portfolio_id` int NOT NULL COMMENT '组合ID',
   `etf_id` int NOT NULL COMMENT 'ETF ID',
   `strategy_name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '策略名称',
-  `status` enum('ACTIVE','PAUSED','COMPLETED','BROKEN') COLLATE utf8mb4_unicode_ci DEFAULT 'ACTIVE' COMMENT '策略状态',
-  `grid_params` json NOT NULL COMMENT '网格参数(JSON格式)',
+  `status` enum('ACTIVE','PAUSED','COMPLETED','BROKEN') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ACTIVE' COMMENT '策略状态',
+  `grid_params` json NOT NULL COMMENT '网格参数(JSON)',
   `total_grid_capital` decimal(15,2) NOT NULL COMMENT '网格总资金',
-  `used_capital` decimal(15,2) DEFAULT '0.00' COMMENT '已使用资金',
-  `available_capital` decimal(15,2) NOT NULL COMMENT '可用资金',
+  `current_cash_balance` decimal(15,2) NOT NULL COMMENT '当前现金余额',
+  `current_position_value` decimal(15,2) NOT NULL COMMENT '当前持仓市值',
   `start_date` date NOT NULL COMMENT '开始日期',
-  `expected_end_date` date DEFAULT NULL COMMENT '预期结束日期',
-  `actual_end_date` date DEFAULT NULL COMMENT '实际结束日期',
+  `end_date` date DEFAULT NULL COMMENT '结束日期',
+  `last_trade_date` date DEFAULT NULL COMMENT '最后交易日期',
   `total_profit` decimal(15,2) DEFAULT '0.00' COMMENT '总收益',
-  `completed_trades_count` int DEFAULT '0' COMMENT '完成交易次数',
+  `trade_count` int DEFAULT '0' COMMENT '交易次数',
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
-  KEY `portfolio_id` (`portfolio_id`),
-  KEY `etf_id` (`etf_id`),
+  UNIQUE KEY `uk_portfolio_etf` (`portfolio_id`,`etf_id`),
   KEY `idx_status` (`status`),
   KEY `idx_start_date` (`start_date`),
   CONSTRAINT `grid_strategies_ibfk_1` FOREIGN KEY (`portfolio_id`) REFERENCES `portfolios` (`id`) ON DELETE CASCADE,
@@ -146,24 +471,26 @@ DROP TABLE IF EXISTS `grid_trades`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `grid_trades` (
-  `id` int NOT NULL AUTO_INCREMENT COMMENT '网格交易ID',
+  `id` int NOT NULL AUTO_INCREMENT COMMENT '交易ID',
   `grid_strategy_id` int NOT NULL COMMENT '网格策略ID',
-  `trade_direction` enum('BUY','SELL') COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '交易方向',
-  `grid_level` int NOT NULL COMMENT '网格层级',
-  `trigger_price` decimal(10,4) NOT NULL COMMENT '触发价格',
-  `quantity` decimal(15,4) NOT NULL COMMENT '交易数量',
-  `executed_price` decimal(10,4) NOT NULL COMMENT '执行价格',
+  `trade_time` timestamp NOT NULL COMMENT '交易时间',
+  `trade_type` enum('BUY','SELL') COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '交易类型',
+  `trade_price` decimal(10,4) NOT NULL COMMENT '交易价格',
+  `trade_quantity` decimal(15,4) NOT NULL COMMENT '交易数量',
   `trade_amount` decimal(15,2) NOT NULL COMMENT '交易金额',
-  `status` enum('PENDING','EXECUTED','CANCELLED') COLLATE utf8mb4_unicode_ci DEFAULT 'PENDING' COMMENT '交易状态',
-  `executed_at` timestamp NULL DEFAULT NULL COMMENT '执行时间',
+  `grid_level` int NOT NULL COMMENT '网格档位',
+  `trigger_price` decimal(10,4) NOT NULL COMMENT '触发价格',
+  `trade_direction` enum('UP','DOWN') COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '交易方向',
+  `profit_amount` decimal(15,2) DEFAULT '0.00' COMMENT '本次交易收益',
+  `profit_percentage` decimal(8,4) DEFAULT '0.0000' COMMENT '本次交易收益率',
+  `remarks` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '备注',
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
-  KEY `grid_strategy_id` (`grid_strategy_id`),
-  KEY `idx_grid_level` (`grid_level`),
-  KEY `idx_status` (`status`),
+  KEY `idx_grid_strategy_id` (`grid_strategy_id`),
+  KEY `idx_trade_time` (`trade_time`),
+  KEY `idx_trade_type` (`trade_type`),
   CONSTRAINT `grid_trades_ibfk_1` FOREIGN KEY (`grid_strategy_id`) REFERENCES `grid_strategies` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='网格交易表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='网格交易记录表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -187,17 +514,17 @@ CREATE TABLE `holdings` (
   `portfolio_id` int NOT NULL COMMENT '组合ID',
   `etf_id` int NOT NULL COMMENT 'ETF ID',
   `quantity` decimal(15,4) NOT NULL DEFAULT '0.0000' COMMENT '持仓数量',
-  `available_quantity` decimal(15,4) NOT NULL DEFAULT '0.0000' COMMENT '可用数量',
+  `available_quantity` decimal(15,4) NOT NULL DEFAULT '0.0000' COMMENT '可交易数量',
   `avg_cost` decimal(10,4) NOT NULL DEFAULT '0.0000' COMMENT '平均成本',
   `total_cost` decimal(15,2) NOT NULL DEFAULT '0.00' COMMENT '总成本',
-  `market_price` decimal(10,4) NOT NULL DEFAULT '0.0000' COMMENT '市场价格',
+  `market_price` decimal(10,4) NOT NULL DEFAULT '0.0000' COMMENT '当前市价',
   `market_value` decimal(15,2) NOT NULL DEFAULT '0.00' COMMENT '市值',
   `current_weight` decimal(5,4) NOT NULL DEFAULT '0.0000' COMMENT '当前权重',
   `target_weight` decimal(5,4) NOT NULL DEFAULT '0.0000' COMMENT '目标权重',
-  `weight_deviation` decimal(5,4) NOT NULL DEFAULT '0.0000' COMMENT '权重偏离度',
-  `unrealized_pnl` decimal(15,2) NOT NULL DEFAULT '0.00' COMMENT '浮动盈亏',
+  `weight_deviation` decimal(5,4) NOT NULL DEFAULT '0.0000' COMMENT '权重偏差',
+  `unrealized_pnl` decimal(15,2) NOT NULL DEFAULT '0.00' COMMENT '未实现盈亏',
   `pnl_percentage` decimal(8,4) NOT NULL DEFAULT '0.0000' COMMENT '盈亏百分比',
-  `is_grid_target` tinyint(1) DEFAULT '0' COMMENT '是否为网格标的',
+  `is_grid_target` tinyint(1) DEFAULT '0' COMMENT '是否网格标的',
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   `last_price_update` timestamp NULL DEFAULT NULL COMMENT '最后价格更新时间',
@@ -208,7 +535,7 @@ CREATE TABLE `holdings` (
   KEY `idx_is_grid_target` (`is_grid_target`),
   CONSTRAINT `holdings_ibfk_1` FOREIGN KEY (`portfolio_id`) REFERENCES `portfolios` (`id`) ON DELETE CASCADE,
   CONSTRAINT `holdings_ibfk_2` FOREIGN KEY (`etf_id`) REFERENCES `etfs` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='持仓记录表';
+) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='持仓明细表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -230,15 +557,18 @@ DROP TABLE IF EXISTS `operation_logs`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `operation_logs` (
   `id` int NOT NULL AUTO_INCREMENT COMMENT '日志ID',
-  `user_id` int NOT NULL COMMENT '用户ID',
+  `user_id` int DEFAULT NULL COMMENT '用户ID',
   `operation_type` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '操作类型',
-  `operation_target` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '操作目标',
-  `operation_details` json DEFAULT NULL COMMENT '操作详情',
-  `ip_address` varchar(45) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'IP地址',
+  `operation_details` text COLLATE utf8mb4_unicode_ci COMMENT '操作详情',
+  `target_type` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '目标类型',
+  `target_id` int DEFAULT NULL COMMENT '目标ID',
+  `ip_address` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'IP地址',
   `user_agent` text COLLATE utf8mb4_unicode_ci COMMENT '用户代理',
-  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP COMMENT '操作时间',
+  `success` tinyint(1) DEFAULT '1' COMMENT '是否成功',
+  `error_message` text COLLATE utf8mb4_unicode_ci COMMENT '错误信息',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   PRIMARY KEY (`id`),
-  KEY `user_id` (`user_id`),
+  KEY `idx_user_id` (`user_id`),
   KEY `idx_operation_type` (`operation_type`),
   KEY `idx_created_at` (`created_at`),
   CONSTRAINT `operation_logs_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
@@ -273,7 +603,7 @@ CREATE TABLE `portfolios` (
   `cash_balance` decimal(15,2) DEFAULT '0.00' COMMENT '现金余额',
   `investment_horizon_years` int NOT NULL DEFAULT '8' COMMENT '投资期限(年)',
   `start_date` date NOT NULL COMMENT '开始日期',
-  `expected_end_date` date DEFAULT NULL COMMENT '预期结束日期',
+  `expected_end_date` date DEFAULT NULL COMMENT '预计结束日期',
   `status` enum('ACTIVE','SUSPENDED','COMPLETED') COLLATE utf8mb4_unicode_ci DEFAULT 'ACTIVE' COMMENT '组合状态',
   `risk_level` enum('LOW','MEDIUM','HIGH') COLLATE utf8mb4_unicode_ci DEFAULT 'MEDIUM' COMMENT '风险等级',
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -283,7 +613,7 @@ CREATE TABLE `portfolios` (
   PRIMARY KEY (`id`),
   KEY `idx_status` (`status`),
   KEY `idx_risk_level` (`risk_level`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='投资组合主表';
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='投资组合表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -306,20 +636,19 @@ DROP TABLE IF EXISTS `rebalancing_events`;
 CREATE TABLE `rebalancing_events` (
   `id` int NOT NULL AUTO_INCREMENT COMMENT '事件ID',
   `portfolio_id` int NOT NULL COMMENT '组合ID',
-  `event_type` enum('THRESHOLD','QUARTERLY','ANNUAL','DIVIDEND') COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '事件类型',
-  `trigger_reason` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '触发原因',
-  `event_date` date NOT NULL COMMENT '事件日期',
-  `current_total_assets` decimal(15,2) NOT NULL COMMENT '当前总资产',
-  `new_investment` decimal(15,2) NOT NULL DEFAULT '0.00' COMMENT '新增投资',
-  `new_total_assets` decimal(15,2) NOT NULL COMMENT '新总资产',
-  `status` enum('PENDING','CALCULATED','EXECUTING','COMPLETED','CANCELLED') COLLATE utf8mb4_unicode_ci DEFAULT 'PENDING' COMMENT '执行状态',
-  `calculated_at` timestamp NULL DEFAULT NULL COMMENT '计算完成时间',
-  `completed_at` timestamp NULL DEFAULT NULL COMMENT '执行完成时间',
+  `event_type` enum('THRESHOLD','QUARTERLY','ANNUAL','MANUAL') COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '事件类型',
+  `trigger_reason` text COLLATE utf8mb4_unicode_ci COMMENT '触发原因',
+  `target_weight_changes` json DEFAULT NULL COMMENT '目标权重变化(JSON)',
+  `status` enum('PENDING','EXECUTING','COMPLETED','FAILED') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'PENDING' COMMENT '状态',
+  `execution_time` timestamp NULL DEFAULT NULL COMMENT '执行时间',
+  `completed_time` timestamp NULL DEFAULT NULL COMMENT '完成时间',
+  `total_trade_amount` decimal(15,2) DEFAULT '0.00' COMMENT '总交易金额',
+  `trade_count` int DEFAULT '0' COMMENT '交易笔数',
+  `notes` text COLLATE utf8mb4_unicode_ci COMMENT '备注',
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
-  KEY `portfolio_id` (`portfolio_id`),
-  KEY `idx_event_date` (`event_date`),
+  KEY `idx_portfolio_id` (`portfolio_id`),
   KEY `idx_event_type` (`event_type`),
   KEY `idx_status` (`status`),
   CONSTRAINT `rebalancing_events_ibfk_1` FOREIGN KEY (`portfolio_id`) REFERENCES `portfolios` (`id`) ON DELETE CASCADE
@@ -345,17 +674,17 @@ DROP TABLE IF EXISTS `rebalancing_rules`;
 CREATE TABLE `rebalancing_rules` (
   `id` int NOT NULL AUTO_INCREMENT COMMENT '规则ID',
   `portfolio_id` int NOT NULL COMMENT '组合ID',
-  `rule_type` enum('THRESHOLD','QUARTERLY','ANNUAL','DIVIDEND') COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '规则类型',
+  `rule_type` enum('THRESHOLD','QUARTERLY','ANNUAL','MANUAL') COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '规则类型',
   `rule_name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '规则名称',
   `description` text COLLATE utf8mb4_unicode_ci COMMENT '规则描述',
-  `trigger_condition` json NOT NULL COMMENT '触发条件(JSON格式)',
-  `is_active` tinyint(1) DEFAULT '1' COMMENT '是否激活',
-  `execution_priority` int NOT NULL DEFAULT '1' COMMENT '执行优先级',
-  `max_execution_delay_days` int DEFAULT '3' COMMENT '最大执行延迟天数',
+  `rule_params` json DEFAULT NULL COMMENT '规则参数(JSON)',
+  `priority` int NOT NULL DEFAULT '1' COMMENT '优先级',
+  `is_active` tinyint(1) DEFAULT '1' COMMENT '是否启用',
+  `execution_window_days` int DEFAULT '3' COMMENT '执行窗口期(天)',
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
-  KEY `portfolio_id` (`portfolio_id`),
+  UNIQUE KEY `uk_portfolio_rule_type` (`portfolio_id`,`rule_type`),
   KEY `idx_rule_type` (`rule_type`),
   KEY `idx_is_active` (`is_active`),
   CONSTRAINT `rebalancing_rules_ibfk_1` FOREIGN KEY (`portfolio_id`) REFERENCES `portfolios` (`id`) ON DELETE CASCADE
@@ -382,18 +711,18 @@ DROP TABLE IF EXISTS `risk_events`;
 CREATE TABLE `risk_events` (
   `id` int NOT NULL AUTO_INCREMENT COMMENT '事件ID',
   `portfolio_id` int NOT NULL COMMENT '组合ID',
-  `event_type` enum('DRAWDOWN_WARNING','SAFETY_VALVE','LIQUIDITY_ALERT') COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '事件类型',
-  `risk_level` enum('YELLOW','ORANGE','RED') COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '风险等级',
-  `trigger_condition` text COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '触发条件',
-  `event_description` text COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '事件描述',
-  `required_action` text COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '规定动作',
-  `status` enum('TRIGGERED','ACKNOWLEDGED','RESOLVED') COLLATE utf8mb4_unicode_ci DEFAULT 'TRIGGERED' COMMENT '处理状态',
-  `triggered_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP COMMENT '触发时间',
-  `resolved_at` timestamp NULL DEFAULT NULL COMMENT '解决时间',
+  `event_type` enum('DRAWDOWN_WARNING','SAFETY_VALVE','LIQUIDITY_ALERT','MANUAL') COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '事件类型',
+  `risk_level` enum('GREEN','YELLOW','ORANGE','RED') COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '风险等级',
+  `trigger_condition` varchar(255) COLLATE utf8mb4_unicode_ci COMMENT '触发条件',
+  `event_description` text COLLATE utf8mb4_unicode_ci COMMENT '事件描述',
+  `recommended_action` text COLLATE utf8mb4_unicode_ci COMMENT '建议操作',
+  `status` enum('TRIGGERED','ACKNOWLEDGED','RESOLVED') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'TRIGGERED' COMMENT '状态',
+  `trigger_time` timestamp NOT NULL COMMENT '触发时间',
+  `resolved_time` timestamp NULL DEFAULT NULL COMMENT '解决时间',
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
-  KEY `portfolio_id` (`portfolio_id`),
+  KEY `idx_portfolio_id` (`portfolio_id`),
   KEY `idx_event_type` (`event_type`),
   KEY `idx_risk_level` (`risk_level`),
   KEY `idx_status` (`status`),
@@ -439,7 +768,7 @@ CREATE TABLE `strategic_configs` (
   KEY `idx_effective_date` (`effective_date`),
   CONSTRAINT `strategic_configs_ibfk_1` FOREIGN KEY (`portfolio_id`) REFERENCES `portfolios` (`id`) ON DELETE CASCADE,
   CONSTRAINT `strategic_configs_ibfk_2` FOREIGN KEY (`etf_id`) REFERENCES `etfs` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='战略资产配置表';
+) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='战略配置表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -463,28 +792,25 @@ CREATE TABLE `trades` (
   `id` int NOT NULL AUTO_INCREMENT COMMENT '交易ID',
   `portfolio_id` int NOT NULL COMMENT '组合ID',
   `etf_id` int NOT NULL COMMENT 'ETF ID',
-  `trade_type` enum('BUY','SELL','DIVIDEND') COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '交易类型',
-  `trade_date` date NOT NULL COMMENT '交易日期',
-  `trade_time` time NOT NULL COMMENT '交易时间',
-  `quantity` decimal(15,4) NOT NULL COMMENT '交易数量',
-  `price` decimal(10,4) NOT NULL COMMENT '交易价格',
-  `amount` decimal(15,2) NOT NULL COMMENT '交易金额',
-  `commission` decimal(10,2) DEFAULT '0.00' COMMENT '交易佣金',
-  `stamp_duty` decimal(10,2) DEFAULT '0.00' COMMENT '印花税',
-  `rebalancing_id` int DEFAULT NULL COMMENT '再平衡ID',
-  `grid_strategy_id` int DEFAULT NULL COMMENT '网格策略ID',
-  `trade_reason` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '交易原因',
-  `status` enum('PENDING','EXECUTED','CANCELLED','FAILED') COLLATE utf8mb4_unicode_ci DEFAULT 'EXECUTED' COMMENT '交易状态',
-  `executed_at` timestamp NULL DEFAULT NULL COMMENT '执行时间',
+  `trade_time` timestamp NOT NULL COMMENT '交易时间',
+  `trade_type` enum('BUY','SELL') COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '交易类型',
+  `trade_price` decimal(10,4) NOT NULL COMMENT '交易价格',
+  `trade_quantity` decimal(15,4) NOT NULL COMMENT '交易数量',
+  `trade_amount` decimal(15,2) NOT NULL COMMENT '交易金额',
+  `trade_fee` decimal(10,2) DEFAULT '0.00' COMMENT '交易费用',
+  `trade_tax` decimal(10,2) DEFAULT '0.00' COMMENT '交易税费',
+  `order_id` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '订单ID',
+  `trade_status` enum('PENDING','FILLED','CANCELLED','PARTIAL') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'PENDING' COMMENT '交易状态',
+  `trade_source` enum('MANUAL','AUTO_REBALANCE','GRID','RISK_MANAGEMENT') COLLATE utf8mb4_unicode_ci DEFAULT 'MANUAL' COMMENT '交易来源',
+  `remarks` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '备注',
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  `created_by` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT 'system' COMMENT '执行人',
   PRIMARY KEY (`id`),
-  KEY `portfolio_id` (`portfolio_id`),
-  KEY `etf_id` (`etf_id`),
-  KEY `idx_trade_date` (`trade_date`),
+  KEY `idx_portfolio_id` (`portfolio_id`),
+  KEY `idx_etf_id` (`etf_id`),
+  KEY `idx_trade_time` (`trade_time`),
   KEY `idx_trade_type` (`trade_type`),
-  KEY `idx_status` (`status`),
+  KEY `idx_trade_status` (`trade_status`),
   CONSTRAINT `trades_ibfk_1` FOREIGN KEY (`portfolio_id`) REFERENCES `portfolios` (`id`) ON DELETE CASCADE,
   CONSTRAINT `trades_ibfk_2` FOREIGN KEY (`etf_id`) REFERENCES `etfs` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='交易记录表';
