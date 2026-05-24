@@ -19,3 +19,9 @@ services:
       - /app/__pycache__
     stdin_open: true
     tty: true
+    networks:
+      - maquant_maquant-network
+
+networks:
+  maquant_maquant-network:
+    external: true

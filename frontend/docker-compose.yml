@@ -14,3 +14,9 @@ services:
     stdin_open: true
     tty: true
     restart: unless-stopped
+    networks:
+      - maquant_maquant-network
+
+networks:
+  maquant_maquant-network:
+    external: true
