@@ -74,7 +74,7 @@ class RebalancingCalculator:
         再平衡核心算法
         
         Args:
-            current_holdings: 当前持仓 [{etf_code, current_value, current_price, quantity}]
+            current_holdings: 当前持仓 [{etf_code, current_value, current_price, quantity, current_weight}]
             cash_balance: 可用现金
             new_investment: 当期投入资金
             rebalance_type: THRESHOLD | ANNUAL | QUARTERLY
@@ -88,10 +88,15 @@ class RebalancingCalculator:
         orders = []
         
         for asset in config.get_strategic_assets():
-            # 当前持仓
+            # 当前持仓 - 优先使用数据库已有的 current_weight
             current = next((h for h in current_holdings if h['etf_code'] == asset.etf_code), None)
             current_value = Decimal(str(current['current_value'])) if current else Decimal('0')
-            current_weight = current_value / total_investment if total_investment > 0 else Decimal('0')
+            
+            # 优先使用数据库预计算的 current_weight，避免重复计算
+            if current and 'current_weight' in current:
+                current_weight = Decimal(str(current['current_weight']))
+            else:
+                current_weight = current_value / total_investment if total_investment > 0 else Decimal('0')
             
             # 目标市值
             target_value = asset.target_weight * total_investment
@@ -126,9 +131,12 @@ class RebalancingCalculator:
             etf_code = holding['etf_code']
             if etf_code in tolerance:
                 tol = tolerance[etf_code]
-                # 从 current_value 计算 current_weight
-                current_value = Decimal(str(holding.get('current_value', 0)))
-                current_weight = current_value / total_value if total_value > 0 else Decimal('0')
+                # 优先使用数据库预计算的 current_weight，避免重复计算
+                if 'current_weight' in holding:
+                    current_weight = Decimal(str(holding['current_weight']))
+                else:
+                    current_value = Decimal(str(holding.get('current_value', 0)))
+                    current_weight = current_value / total_value if total_value > 0 else Decimal('0')
                 
                 if current_weight < tol['weight_min'] or current_weight > tol['weight_max']:
                     return {
@@ -170,12 +178,17 @@ class RebalancingCalculator:
         config = StrategicConfig()
         total_value = sum(h['current_value'] for h in current_holdings) + cash_balance
         
-        # 计算当前权重和偏离度
+        # 计算当前权重和偏离度 - 优先使用数据库预计算值
         deviations = []
         for asset in config.get_strategic_assets():
             current = next((h for h in current_holdings if h['etf_code'] == asset.etf_code), None)
             current_value = Decimal(str(current['current_value'])) if current else Decimal('0')
-            current_weight = current_value / total_value if total_value > 0 else Decimal('0')
+            
+            # 优先使用数据库预计算的 current_weight，避免重复计算
+            if current and 'current_weight' in current:
+                current_weight = Decimal(str(current['current_weight']))
+            else:
+                current_weight = current_value / total_value if total_value > 0 else Decimal('0')
             
             # 计算负偏离 (目标权重 - 当前权重)
             deviation = float(asset.target_weight - current_weight)
