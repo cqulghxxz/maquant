@@ -4,6 +4,8 @@ services:
     image: maquant-backend:1.0.0
     container_name: maquant-backend
     restart: unless-stopped
+    ports:
+      - "5000:5000"
     env_file:
       - ../.env
     environment:
