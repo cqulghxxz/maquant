@@ -235,7 +235,7 @@ def update_realtime_prices() -> bool:
             return False
 
         cursor = connection.cursor()
-        cursor.execute("SELECT etf_code FROM strategic_etfs")
+        cursor.execute("SELECT etf_code FROM etfs")
         etf_codes = [row[0] for row in cursor.fetchall()]
 
         updated_count = 0
@@ -244,7 +244,7 @@ def update_realtime_prices() -> bool:
 
             current_time = datetime.now(timezone.utc)
             cursor.execute("""
-                UPDATE strategic_etfs 
+                UPDATE etfs 
                 SET current_price = %s, price_change = %s, change_percent = %s, last_price_update = %s
                 WHERE etf_code = %s
             """, (price, change, percent, current_time, etf_code))
@@ -278,7 +278,7 @@ class PortfolioCalculator:
 
             cursor = connection.cursor()
             cursor.execute(
-                "SELECT id FROM strategic_portfolios WHERE status = 'active'")
+                "SELECT id FROM portfolios WHERE status = 'ACTIVE'")
             portfolios = [row[0] for row in cursor.fetchall()]
 
             for portfolio_id in portfolios:
@@ -303,19 +303,19 @@ class PortfolioCalculator:
 
             cursor = connection.cursor()
 
-            # 计算总市值
+            # 计算总市值 (关联holdings表和etfs表，通过etf_id)
             cursor.execute("""
-                SELECT COALESCE(SUM(ph.quantity * e.current_price), 0)
-                FROM portfolio_holdings ph
-                JOIN strategic_etfs e ON ph.etf_code = e.etf_code
-                WHERE ph.portfolio_id = %s
+                SELECT COALESCE(SUM(h.quantity * e.current_price), 0)
+                FROM holdings h
+                JOIN etfs e ON h.etf_id = e.id
+                WHERE h.portfolio_id = %s
             """, (portfolio_id,))
             total_value = cursor.fetchone()[0]
 
             # 更新组合市值
             cursor.execute("""
-                UPDATE strategic_portfolios 
-                SET total_value = %s, last_calculated = NOW()
+                UPDATE portfolios 
+                SET current_total_assets = %s, last_calculated = NOW()
                 WHERE id = %s
             """, (float(total_value), portfolio_id))
 
