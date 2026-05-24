@@ -25,12 +25,11 @@
 """
 
 import logging
-import time
 import random
 import threading
 import warnings
 from typing import Optional, Tuple, Dict, List
-from datetime import datetime, timezone
+from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import pandas as pd
 
@@ -246,7 +245,8 @@ def update_realtime_prices() -> bool:
         for etf_code in etf_codes:
             price, change, percent = fetch_realtime_price_akshare(etf_code)
 
-            current_time = datetime.now(timezone.utc)
+            # 使用北京时间（容器已设置 TZ=Asia/Shanghai）
+            current_time = datetime.now()
             cursor.execute("""
                 UPDATE etfs 
                 SET current_price = %s, price_change = %s, change_percent = %s, last_price_update = %s
