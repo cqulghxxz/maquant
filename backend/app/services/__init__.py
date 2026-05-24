@@ -37,6 +37,9 @@ from .grid import (
     GridConfig,
     GridState,
     GridStatus,
+)
+
+from .wechat import (
     WeChatPusher,
     MessageType,
 )
@@ -62,11 +65,12 @@ __all__ = [
     'SignalDecisionEngine',
     'SignalLevel',
     'TriggerSource',
-    # Grid & WeChat
+    # Grid
     'GridStrategyEngine',
     'GridConfig',
     'GridState',
     'GridStatus',
+    # WeChat
     'WeChatPusher',
     'MessageType',
 ]
