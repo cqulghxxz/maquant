@@ -1,0 +1,23 @@
+services:
+  mysql:
+    container_name: maquant-mysql
+    extends:
+      file: db/docker-compose.yml
+      service: mysql
+
+  backend:
+    container_name: maquant-backend
+    extends:
+      file: backend/docker-compose.yml
+      service: backend
+
+  frontend:
+    container_name: maquant-frontend
+    extends:
+      file: frontend/docker-compose.yml
+      service: frontend
+
+networks:
+  maquant_maquant-network:
+    name: maquant_maquant-network
+    driver: bridge
