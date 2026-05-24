@@ -1,5 +1,27 @@
 """
-再平衡服务
+再平衡服务 - 资产配置再平衡计算
+
+功能说明：
+- RebalanceType：再平衡类型（阈值/年度/季度）
+- RebalancingCalculator：核心再平衡计算
+  - 阈值再平衡：资产权重突破容忍区间时触发
+  - 年度再平衡：每年12月30日执行
+  - 季度再平衡：每季度初执行
+  - 倾斜配置：向负偏离资产倾斜
+
+使用方法：
+    # 计算阈值再平衡订单
+    orders = RebalancingCalculator.calculate_rebalancing_orders(
+        holdings, cash, Decimal('0'), 'THRESHOLD'
+    )
+
+    # 检查是否需要再平衡
+    result = RebalancingCalculator.check_threshold_rebalance(holdings, total_value)
+
+    # 计算季度倾斜配置
+    result = RebalancingCalculator.calculate_quarterly_rebalance(
+        holdings, cash, Decimal('7500'), grid_enabled=True
+    )
 """
 
 from decimal import Decimal, ROUND_HALF_UP
@@ -11,14 +33,33 @@ logger = logging.getLogger(__name__)
 
 
 class RebalanceType(Enum):
-    """再平衡类型"""
+    """
+    再平衡类型枚举
+
+    - THRESHOLD: 阈值再平衡（资产权重突破容忍区间）
+    - ANNUAL: 年度再平衡（每年12月30日）
+    - QUARTERLY: 季度再平衡（1/4/7/10月1日）
+    """
     THRESHOLD = "THRESHOLD"
     ANNUAL = "ANNUAL"
     QUARTERLY = "QUARTERLY"
 
 
 class RebalancingCalculator:
-    """再平衡计算器"""
+    """
+    再平衡计算器
+
+    功能：
+    - 计算再平衡订单
+    - 检查是否需要阈值再平衡
+    - 计算季度倾斜配置
+    - 支持定投资金分配
+
+    Usage:
+        orders = RebalancingCalculator.calculate_rebalancing_orders(
+            holdings, cash, new_investment, 'THRESHOLD'
+        )
+    """
     
     MIN_TRADE_AMOUNT = Decimal('100')
     

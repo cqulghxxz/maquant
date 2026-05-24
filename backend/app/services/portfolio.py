@@ -1,5 +1,27 @@
 """
 组合管理服务 - 价格获取 + 组合计算
+
+功能说明：
+- PriceService：ETF实时价格获取（带缓存）
+- PortfolioCalculator：投资组合指标计算
+
+数据来源：
+- 实时价格：AKShare接口获取
+- 历史价格：数据库缓存
+
+使用方法：
+    # 获取单个价格
+    price, change, percent = fetch_realtime_price_akshare('510330.XSHG')
+
+    # 批量获取价格
+    prices = price_service.get_all_prices_batch(['510330.XSHG', '159915.XSHE'])
+
+    # 更新价格到数据库
+    update_realtime_prices()
+
+    # 计算组合指标
+    calculator = PortfolioCalculator()
+    calculator.calculate_portfolio_metrics(portfolio_id=1)
 """
 
 import logging
@@ -22,7 +44,24 @@ except ImportError:
 
 
 class PriceService:
-    """价格服务 - 简化为单文件"""
+    """
+    ETF价格服务
+
+    功能：
+    - 从AKShare获取实时ETF价格
+    - 本地缓存（30秒有效期）
+    - 全局ETF数据缓存（60秒有效期）
+    - 批量并发获取多个ETF价格
+
+    Attributes:
+        CACHE_DURATION: 本地价格缓存有效期（秒）
+        ETF_CACHE_DURATION: 全局ETF数据缓存有效期（秒）
+
+    Usage:
+        price_service = PriceService()
+        price, change, percent = price_service.get_etf_price('510330.XSHG')
+        prices = price_service.get_all_prices_batch(['510330.XSHG', '159915.XSHE'])
+    """
 
     CACHE_DURATION = 30
     ETF_CACHE_DURATION = 60
@@ -40,7 +79,15 @@ class PriceService:
         self._price_cache: Dict[str, Tuple[float, float, float, datetime]] = {}
 
     def get_cached_price(self, symbol: str) -> Optional[Tuple[float, float, float]]:
-        """从缓存获取价格"""
+        """
+        从本地缓存获取价格
+
+        Args:
+            symbol: ETF代码
+
+        Returns:
+            (价格, 涨跌额, 涨跌幅) 或 None
+        """
         if symbol in self._price_cache:
             price, change, percent, timestamp = self._price_cache[symbol]
             if (datetime.now() - timestamp).total_seconds() < self.CACHE_DURATION:
@@ -48,6 +95,15 @@ class PriceService:
         return None
 
     def set_cached_price(self, symbol: str, price: float, change: float, percent: float):
+        """
+        设置本地价格缓存
+
+        Args:
+            symbol: ETF代码
+            price: 当前价格
+            change: 涨跌额
+            percent: 涨跌幅
+        """
         """设置价格缓存"""
         self._price_cache[symbol] = (price, change, percent, datetime.now())
 

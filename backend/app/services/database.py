@@ -1,3 +1,18 @@
+"""
+数据库服务 - MySQL连接管理
+
+提供两种数据库连接方式：
+1. 原生mysql.connector连接 - 用于CLI和后台任务
+2. Flask-SQLAlchemy连接 - 用于Web应用
+
+依赖环境变量：
+- DB_HOST: 数据库主机
+- DB_PORT: 数据库端口（默认3306）
+- DB_USER: 数据库用户
+- DB_PASSWORD: 数据库密码
+- DB_NAME: 数据库名称
+"""
+
 import mysql.connector
 import os
 import logging
@@ -16,13 +31,28 @@ DB_CONFIG = {
     'collation': 'utf8mb4_unicode_ci'
 }
 
-# Flask-SQLAlchemy 实例
+# Flask-SQLAlchemy 实例（用于Flask应用）
 db = SQLAlchemy()
 
+
 def validate_db_config():
-    """验证数据库配置是否完整，防止敏感信息硬编码"""
+    """
+    验证数据库配置是否完整
+
+    检查必需的环境变量是否已设置：
+    - DB_HOST: 数据库主机地址
+    - DB_USER: 数据库用户名
+    - DB_PASSWORD: 数据库密码
+    - DB_NAME: 数据库名称
+
+    Returns:
+        None
+
+    Raises:
+        EnvironmentError: 当缺少必需的环境变量时抛出
+    """
     required_vars = ['DB_HOST', 'DB_USER', 'DB_PASSWORD', 'DB_NAME']
-    
+
     missing_vars = [var for var in required_vars if not os.getenv(var)]
     if missing_vars:
         raise EnvironmentError(
@@ -31,8 +61,17 @@ def validate_db_config():
         )
     logger.info("✅ 数据库配置验证通过")
 
+
 def get_db_connection():
-    """获取数据库连接"""
+    """
+    获取原生MySQL数据库连接
+
+    用于CLI工具和后台任务，获取独立的数据库连接。
+
+    Returns:
+        mysql.connector.connection: 数据库连接对象
+        None: 当配置不完整或连接失败时返回None
+    """
     try:
         validate_db_config()
         connection = mysql.connector.connect(**DB_CONFIG)
@@ -44,8 +83,21 @@ def get_db_connection():
         logger.error(f"数据库连接失败: {e}")
         return None
 
+
 def configure_app(app):
-    """配置应用的数据库设置"""
+    """
+    配置Flask应用的数据库连接
+
+    初始化SQLAlchemy，配置连接池参数：
+    - pool_recycle: 300秒回收连接
+    - pool_pre_ping: 使用前检测连接有效性
+
+    Args:
+        app: Flask应用实例
+
+    Raises:
+        EnvironmentError: 当配置不完整时抛出
+    """
     try:
         validate_db_config()
         app.config['SQLALCHEMY_DATABASE_URI'] = (

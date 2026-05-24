@@ -1,5 +1,25 @@
 """
-风险管理服务
+风险管理服务 - 风险评估与安全阀
+
+功能说明：
+- AlertLevel：回撤预警等级（GREEN/YELLOW/ORANGE/RED）
+- DrawdownCalculator：回撤计算与预警
+- SafetyValveEngine：三大安全阀检查
+- SmartInvestmentCalculator：智能定投计算
+
+使用方法：
+    # 计算回撤
+    drawdown = DrawdownCalculator.calculate_equity_drawdown(current, peak)
+    alert = DrawdownCalculator.check_drawdown_warning(drawdown)
+
+    # 检查安全阀
+    result = SafetyValveEngine.check_bubble_valve('510330.XSHG', 0.85, 95)
+
+    # 计算智能定投
+    amount = SmartInvestmentCalculator.calculate_adjusted_investment(7500, 0.35, '159915.XSHE')
+
+    # 综合风险评估
+    risk = calculate_portfolio_risk(current_value, peak_value)
 """
 
 from decimal import Decimal
@@ -11,7 +31,15 @@ logger = logging.getLogger(__name__)
 
 
 class AlertLevel(Enum):
-    """预警等级"""
+    """
+    回撤预警等级枚举
+
+    基于账户回撤率设置预警等级：
+    - GREEN: 正常，回撤 < 15%
+    - YELLOW: 轻度警告，回撤 >= 15%
+    - ORANGE: 中度警告，回撤 >= 25%
+    - RED: 严重警告，回撤 >= 40%
+    """
     GREEN = "GREEN"      # 正常
     YELLOW = "YELLOW"    # 轻度警告 (回撤15%)
     ORANGE = "ORANGE"    # 中度警告 (回撤25%)
@@ -19,14 +47,33 @@ class AlertLevel(Enum):
 
 
 class SafetyValveType(Enum):
-    """安全阀类型"""
+    """
+    三大安全阀类型
+
+    用于应对极端市场情况的自动化风控机制：
+    - BUBBLE_SELL: 泡沫止盈阀
+    - FUNDAMENTAL_STOP: 基本面止损阀
+    - LIQUIDITY_CUT: 流动性减仓阀
+    """
     BUBBLE_SELL = "BUBBLE_SELL"      # 泡沫止盈阀
     FUNDAMENTAL_STOP = "FUNDAMENTAL_STOP"  # 基本面止损阀
     LIQUIDITY_CUT = "LIQUIDITY_CUT"  # 流动性减仓阀
 
 
 class DrawdownCalculator:
-    """回撤计算器"""
+    """
+    回撤计算器
+
+    功能：
+    - 计算账户回撤率
+    - 检查预警等级
+    - 生成风险应对建议
+
+    Usage:
+        drawdown = DrawdownCalculator.calculate_equity_drawdown(5000, 6000)
+        alert = DrawdownCalculator.check_drawdown_warning(drawdown)
+        actions = DrawdownCalculator.get_risk_actions(alert, 5000)
+    """
     
     # 回撤阈值
     THRESHOLDS = {

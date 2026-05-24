@@ -1,5 +1,21 @@
 """
-信号引擎服务
+信号引擎服务 - 交易信号生成与冲突处理
+
+功能说明：
+- SignalLevel：信号等级（L5紧急 > L4安全阀 > L3阈值 > L2定时 > L1观察）
+- TriggerSource：信号触发来源（日终检查/再平衡/风控/安全阀/手动）
+- SignalDecisionEngine：信号决策引擎，根据触发源生成对应信号
+- SignalConflictResolver：信号冲突处理器，优先级L4 > L3 > L2
+
+使用方法：
+    # 生成信号
+    signal = SignalDecisionEngine.generate_signal(
+        TriggerSource.REBALANCE_CHECK,
+        {'need_rebalance': True, 'etf_code': '510330.XSHG'}
+    )
+
+    # 解决信号冲突
+    resolved = SignalConflictResolver.handle_rebalance_conflicts(signals)
 """
 
 from enum import Enum
@@ -11,7 +27,15 @@ logger = logging.getLogger(__name__)
 
 
 class SignalLevel(Enum):
-    """信号等级 - 按紧急性与强制性排序"""
+    """
+    信号等级枚举（按优先级排序）
+
+    - L5: 紧急动用本金（最高优先级，暂停一切操作）
+    - L4: 极端情况安全阀（泡沫止盈/基本面止损/流动性减仓）
+    - L3: 阈值再平衡（资产权重突破容忍区间）
+    - L2: 定时再平衡（年度/季度再平衡）
+    - L1: 回撤预警（提示级，无需直接操作）
+    """
     L5_CRITICAL = "L5"    # 紧急动用本金信号 (最高优先级)
     L4_WARNING = "L4"     # 极端情况安全阀信号 (泡沫止盈/基本面止损/流动性减仓)
     L3_ALERT = "L3"       # 阈值再平衡信号 (资产权重突破容忍区间)
@@ -20,7 +44,15 @@ class SignalLevel(Enum):
 
 
 class TriggerSource(Enum):
-    """触发来源"""
+    """
+    信号触发来源枚举
+
+    - DAILY_CHECK: 日终定时检查
+    - REBALANCE_CHECK: 再平衡检查
+    - RISK_CHECK: 风险检查
+    - SAFETY_VALVE: 安全阀触发
+    - MANUAL: 手动触发
+    """
     DAILY_CHECK = "DAILY_CHECK"
     REBALANCE_CHECK = "REBALANCE_CHECK"
     RISK_CHECK = "RISK_CHECK"
@@ -29,7 +61,22 @@ class TriggerSource(Enum):
 
 
 class SignalDecisionEngine:
-    """信号决策引擎"""
+    """
+    信号决策引擎
+
+    功能：
+    - 根据触发源生成对应信号
+    - 分析日终数据生成预警
+    - 分析再平衡需求
+    - 分析风控数据
+    - 分析安全阀状态
+
+    Usage:
+        signal = SignalDecisionEngine.generate_signal(
+            TriggerSource.REBALANCE_CHECK,
+            {'need_rebalance': True}
+        )
+    """
     
     @staticmethod
     def generate_signal(

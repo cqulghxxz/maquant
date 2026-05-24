@@ -1,5 +1,19 @@
 """
-配置管理 - 战略资产配置（从数据库读取）
+配置管理服务 - 战略资产配置
+
+功能说明：
+- 从数据库读取投资组合的战略资产配置
+- 管理ETF的目标权重、波动率、资产类别
+- 计算动态容忍区间（基于波动率）
+
+数据来源：
+- strategic_configs表：目标权重、容忍区间、资产角色
+- etfs表：ETF代码、名称、资产类别
+
+使用方法：
+    config = StrategicConfig(portfolio_id=1)
+    assets = config.get_strategic_assets()
+    tolerance = config.calculate_dynamic_tolerance()
 """
 
 from decimal import Decimal
@@ -11,7 +25,16 @@ logger = logging.getLogger(__name__)
 
 
 class ETFCategory(Enum):
-    """ETF资产类别"""
+    """
+    ETF资产类别枚举
+
+    用于分类不同类型的ETF资产：
+    - CHINA_A: A股大盘
+    - CHINA_GROWTH: A股成长
+    - US_TECH: 美国科技
+    - US_BROAD: 美国宽基
+    - BOND_CASH: 债券/现金
+    """
     CHINA_A = "CHINA_A"
     CHINA_GROWTH = "CHINA_GROWTH"
     US_TECH = "US_TECH"
@@ -20,7 +43,17 @@ class ETFCategory(Enum):
 
 
 class StrategicAsset:
-    """战略资产配置"""
+    """
+    单个战略资产配置
+
+    Attributes:
+        etf_code: ETF代码（如 510330.XSHG）
+        etf_name: ETF名称（如 沪深300ETF）
+        asset_category: 资产类别（ETFCategory枚举）
+        target_weight: 目标权重（Decimal）
+        volatility: 历史波动率（Decimal）
+        role: 资产角色说明（如 压舱石、进攻点）
+    """
     def __init__(self, etf_code: str, etf_name: str, category: ETFCategory,
                  target_weight: Decimal, vol: Decimal, role: str):
         self.etf_code = etf_code
@@ -32,17 +65,47 @@ class StrategicAsset:
 
 
 class StrategicConfig:
-    """战略资产配置管理器（从数据库读取）"""
+    """
+    战略资产配置管理器
+
+    从数据库加载并管理投资组合的战略资产配置。
+
+    Attributes:
+        portfolio_id: 投资组合ID（默认1）
+        K_FACTOR: 风险系数（用于计算容忍区间，默认1.0）
+
+    Usage:
+        # 获取单个组合配置
+        config = StrategicConfig(portfolio_id=1)
+        assets = config.get_strategic_assets()
+
+        # 计算容忍区间
+        tolerance = config.calculate_dynamic_tolerance()
+
+        # 获取特定ETF配置
+        asset = config.get_asset_by_code('510330.XSHG')
+    """
 
     K_FACTOR = Decimal('1.0')
 
     def __init__(self, portfolio_id: int = 1):
+        """
+        初始化战略配置管理器
+
+        Args:
+            portfolio_id: 投资组合ID，默认为1
+        """
         self.portfolio_id = portfolio_id
         self._assets: List[StrategicAsset] = []
         self._load_from_db()
 
     def _load_from_db(self):
-        """从数据库加载战略配置"""
+        """
+        从数据库加载战略配置
+
+        从strategic_configs和etfs表读取配置数据，
+        构建StrategicAsset对象列表。
+        """
         from .database import get_db_connection
 
         try:
