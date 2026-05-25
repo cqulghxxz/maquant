@@ -23,6 +23,9 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+# 容忍区间计算精度（百分比，取整到1%）
+TOLERANCE_PRECISION = Decimal('0.01')
+
 
 class ETFCategory(Enum):
     """
@@ -169,19 +172,19 @@ class StrategicConfig:
         return self._assets
 
     def calculate_dynamic_tolerance(self) -> Dict[str, Dict]:
-        """计算动态容忍区间（偏离度向上取整）"""
+        """计算动态容忍区间（偏离度向上取整到整数百分比）"""
         result = {}
         for asset in self._assets:
             if asset.asset_category == ETFCategory.BOND_CASH:
                 deviation = Decimal('0.03')
             else:
                 deviation = (self.K_FACTOR * asset.target_weight * asset.volatility).quantize(
-                    Decimal('0.0001'), rounding=ROUND_UP
+                    TOLERANCE_PRECISION, rounding=ROUND_UP
                 )
             result[asset.etf_code] = {
                 'deviation': deviation,
-                'weight_min': (asset.target_weight - deviation).quantize(Decimal('0.0001'), rounding=ROUND_UP),
-                'weight_max': (asset.target_weight + deviation).quantize(Decimal('0.0001'), rounding=ROUND_UP),
+                'weight_min': (asset.target_weight - deviation).quantize(TOLERANCE_PRECISION, rounding=ROUND_UP),
+                'weight_max': (asset.target_weight + deviation).quantize(TOLERANCE_PRECISION, rounding=ROUND_UP),
             }
         return result
 
@@ -228,18 +231,18 @@ class StrategicConfig:
                 connection.close()
                 return False
             
-            # 2. 计算容忍区间（偏离度向上取整）
+            # 2. 计算容忍区间（偏离度向上取整到整数百分比）
             target_weight = Decimal(str(row['target_weight']))
             # 国债类使用固定容忍度
             if row['asset_class'] == '固定收益':
                 deviation = Decimal('0.03')
             else:
                 deviation = (self.K_FACTOR * target_weight * volatility).quantize(
-                    Decimal('0.0001'), rounding=ROUND_UP
+                    TOLERANCE_PRECISION, rounding=ROUND_UP
                 )
             
-            tolerance_min = (target_weight - deviation).quantize(Decimal('0.0001'), rounding=ROUND_UP)
-            tolerance_max = (target_weight + deviation).quantize(Decimal('0.0001'), rounding=ROUND_UP)
+            tolerance_min = (target_weight - deviation).quantize(TOLERANCE_PRECISION, rounding=ROUND_UP)
+            tolerance_max = (target_weight + deviation).quantize(TOLERANCE_PRECISION, rounding=ROUND_UP)
             
             # 3. 更新波动率和容忍区间
             cursor.execute("""
