@@ -189,3 +189,69 @@ class StrategicConfig:
             if asset.etf_code == code:
                 return asset
         return None
+
+    def update_volatility(self, etf_code: str, volatility: Decimal) -> bool:
+        """
+        更新波动率并同步更新容忍区间
+        
+        Args:
+            etf_code: ETF代码
+            volatility: 新波动率值
+        
+        Returns:
+            bool: 更新是否成功
+        """
+        from .database import get_db_connection
+        
+        try:
+            connection = get_db_connection()
+            if not connection:
+                return False
+            
+            cursor = connection.cursor(dictionary=True)
+            
+            # 1. 获取该ETF的目标权重
+            cursor.execute("""
+                SELECT sc.id, sc.target_weight, e.asset_class
+                FROM strategic_configs sc
+                JOIN etfs e ON sc.etf_id = e.id
+                WHERE sc.etf_id = (
+                    SELECT id FROM etfs WHERE etf_code = %s
+                ) AND sc.portfolio_id = %s
+            """, (etf_code, self.portfolio_id))
+            row = cursor.fetchone()
+            
+            if not row:
+                cursor.close()
+                connection.close()
+                return False
+            
+            # 2. 计算容忍区间
+            target_weight = Decimal(str(row['target_weight']))
+            # 国债类使用固定容忍度
+            if row['asset_class'] == '固定收益':
+                deviation = Decimal('0.03')
+            else:
+                deviation = self.K_FACTOR * target_weight * volatility
+            
+            tolerance_min = target_weight - deviation
+            tolerance_max = target_weight + deviation
+            
+            # 3. 更新波动率和容忍区间
+            cursor.execute("""
+                UPDATE strategic_configs
+                SET volatility = %s, tolerance_min = %s, tolerance_max = %s
+                WHERE etf_id = (SELECT id FROM etfs WHERE etf_code = %s)
+                AND portfolio_id = %s
+            """, (volatility, tolerance_min, tolerance_max, etf_code, self.portfolio_id))
+            
+            connection.commit()
+            cursor.close()
+            connection.close()
+            
+            logger.info(f"✅ 更新波动率: {etf_code} = {volatility}, 容忍区间: [{tolerance_min}, {tolerance_max}]")
+            return True
+            
+        except Exception as e:
+            logger.error(f"❌ 更新波动率失败: {e}")
+            return False
