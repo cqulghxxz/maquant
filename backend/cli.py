@@ -39,6 +39,8 @@ def print_header():
     print(f"  {Colors.YELLOW}9.{Colors.RESET} 🌐 前端页面验证")
     print(f"  {Colors.YELLOW}S.{Colors.RESET} ⚠️  信号冲突处理测试")
     print(f"  {Colors.YELLOW}P.{Colors.RESET} 💰 持仓收益测试")
+    print(f"  {Colors.YELLOW}B.{Colors.RESET} 💵 买入交易测试")
+    print(f"  {Colors.YELLOW}V.{Colors.RESET} 💶 卖出交易测试")
     print(f"  {Colors.YELLOW}O.{Colors.RESET} ⚡ 性能基准测试")
     print(f"  {Colors.YELLOW}T.{Colors.RESET} ⏰ 调度器测试")
     print(f"  {Colors.YELLOW}A.{Colors.RESET} 🏆 运行全部测试")
@@ -731,7 +733,9 @@ def test_P_profit():
             
             # 汇总
             portfolio_pnl = total_pnl
-            portfolio_pnl_pct = (total_pnl / (total_value - total_pnl)) * 100 if total_value > total_pnl else 0
+            # 正确的收益率计算：收益率 = 收益 / 成本 = 收益 / (市值 - 收益)
+            cost_basis = total_value - total_pnl
+            portfolio_pnl_pct = (total_pnl / cost_basis) * 100 if cost_basis > 0 else 0
             pnl_color = Colors.GREEN if portfolio_pnl >= 0 else Colors.RED
             
             print(f"   {Colors.BOLD}持仓市值: ¥{total_value:,.2f}{Colors.RESET}")
@@ -929,6 +933,121 @@ def test_T_scheduler():
         print(f"{Colors.RED}{e}{Colors.RESET}")
         traceback.print_exc()
 
+# ==================== B. 买入交易测试 ====================
+def test_B_buy():
+    """B. 买入交易测试 - 执行买入并更新avg_cost"""
+    print_title("买入交易测试", "💵")
+    
+    try:
+        from app.services.portfolio import get_portfolio_service
+        
+        service = get_portfolio_service()
+        
+        # 显示当前持仓和现金
+        print(f"\n{Colors.CYAN}📊 当前持仓状态:{Colors.RESET}")
+        overview = service.get_portfolio_overview()
+        print(f"   现金余额: ¥{overview.get('cash_balance', 0):,.2f}")
+        
+        print(f"\n{Colors.CYAN}📋 可买入ETF清单:{Colors.RESET}")
+        holdings = service.get_holdings_detail()
+        for h in holdings:
+            print(f"   {h['etf_code']} ({h['etf_name']}) - 当前价: ¥{h.get('current_price', 0):.4f}")
+        
+        # 用户输入
+        print(f"\n{Colors.YELLOW}📝 请输入买入信息:{Colors.RESET}")
+        etf_code = input("   ETF代码 (如 513100.XSHG): ").strip()
+        if not etf_code:
+            print(f"{Colors.RED}ETF代码不能为空{Colors.RESET}")
+            return
+        
+        try:
+            amount = float(input("   买入金额 (元): ").strip())
+            if amount <= 0:
+                print(f"{Colors.RED}金额必须大于0{Colors.RESET}")
+                return
+        except ValueError:
+            print(f"{Colors.RED}无效的金额{Colors.RESET}")
+            return
+        
+        # 执行买入
+        print(f"\n{Colors.CYAN}⏳ 正在执行买入...{Colors.RESET}")
+        result = service.execute_buy(etf_code, amount)
+        
+        if result['success']:
+            print(f"\n{Colors.GREEN}✅ 买入成功!{Colors.RESET}")
+            data = result['data']
+            print(f"   ETF代码: {data['etf_code']}")
+            print(f"   买入数量: {data['buy_quantity']} 股")
+            print(f"   买入价格: ¥{data['buy_price']:.4f}")
+            print(f"   买入金额: ¥{data['buy_amount']:.2f}")
+            print(f"   佣金: ¥{data['commission']:.2f}")
+            print(f"   总成本: ¥{data['total_cost']:.2f}")
+            print(f"   --- 成本更新 ---")
+            print(f"   原持仓: {data['old_quantity']:.0f} 股, 原成本: ¥{data['old_avg_cost']:.4f}")
+            print(f"   新持仓: {data['new_quantity']:.0f} 股, 新成本: ¥{data['new_avg_cost']:.4f}")
+            print(f"   剩余现金: ¥{data['cash_balance']:.2f}")
+        else:
+            print(f"\n{Colors.RED}❌ 买入失败: {result['message']}{Colors.RESET}")
+        
+    except Exception as e:
+        print(f"{Colors.RED}❌ 测试异常: {str(e)}{Colors.RESET}")
+        traceback.print_exc()
+
+# ==================== V. 卖出交易测试 ====================
+def test_V_sell():
+    """V. 卖出交易测试"""
+    print_title("卖出交易测试", "💶")
+    
+    try:
+        from app.services.portfolio import get_portfolio_service
+        
+        service = get_portfolio_service()
+        
+        # 显示当前持仓
+        print(f"\n{Colors.CYAN}📊 当前持仓状态:{Colors.RESET}")
+        holdings = service.get_holdings_detail()
+        for h in holdings:
+            print(f"   {h['etf_code']} ({h['etf_name']}) - 持有: {h['quantity']:.0f} 股, 成本: ¥{h.get('avg_cost', 0):.4f}")
+        
+        # 用户输入
+        print(f"\n{Colors.YELLOW}📝 请输入卖出信息:{Colors.RESET}")
+        etf_code = input("   ETF代码 (如 513100.XSHG): ").strip()
+        if not etf_code:
+            print(f"{Colors.RED}ETF代码不能为空{Colors.RESET}")
+            return
+        
+        try:
+            quantity = int(input("   卖出数量 (股): ").strip())
+            if quantity <= 0:
+                print(f"{Colors.RED}数量必须大于0{Colors.RESET}")
+                return
+        except ValueError:
+            print(f"{Colors.RED}无效的数量{Colors.RESET}")
+            return
+        
+        # 执行卖出
+        print(f"\n{Colors.CYAN}⏳ 正在执行卖出...{Colors.RESET}")
+        result = service.execute_sell(etf_code, quantity)
+        
+        if result['success']:
+            print(f"\n{Colors.GREEN}✅ 卖出成功!{Colors.RESET}")
+            data = result['data']
+            print(f"   ETF代码: {data['etf_code']}")
+            print(f"   卖出数量: {data['sell_quantity']} 股")
+            print(f"   卖出价格: ¥{data['sell_price']:.4f}")
+            print(f"   卖出金额: ¥{data['sell_amount']:.2f}")
+            print(f"   佣金: ¥{data['commission']:.2f}")
+            print(f"   净得金额: ¥{data['net_amount']:.2f}")
+            print(f"   已实现收益: ¥{data['realized_pnl']:.2f}")
+            print(f"   剩余持仓: {data['remaining_quantity']:.0f} 股")
+            print(f"   现金余额: ¥{data['cash_balance']:.2f}")
+        else:
+            print(f"\n{Colors.RED}❌ 卖出失败: {result['message']}{Colors.RESET}")
+        
+    except Exception as e:
+        print(f"{Colors.RED}❌ 测试异常: {str(e)}{Colors.RESET}")
+        traceback.print_exc()
+
 # ==================== 性能测试 ====================
 def test_A_performance():
     """性能测试"""
@@ -1015,6 +1134,10 @@ def run_test(option):
         'S': test_S_signal_conflict,
         'p': test_P_profit,
         'P': test_P_profit,
+        'b': test_B_buy,
+        'B': test_B_buy,
+        'v': test_V_sell,
+        'V': test_V_sell,
         'o': test_A_performance,
         'O': test_A_performance,
         't': test_T_scheduler,

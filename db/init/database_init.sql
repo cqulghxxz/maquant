@@ -542,11 +542,14 @@ CREATE TABLE `holdings` (
 -- Dumping data for table `holdings`
 --
 
-LOCK TABLES `holdings` WRITE;
-/*!40000 ALTER TABLE `holdings` DISABLE KEYS */;
-INSERT INTO `holdings` VALUES (1,1,1,11500.0000,11500.0000,5.1234,58919.10,5.3200,61180.00,0.1938,0.2000,0.0062,2260.90,0.0382,0,'2026-05-23 11:24:16','2026-05-23 11:24:16',NULL),(2,1,2,4800.0000,4800.0000,2.4567,11792.16,2.2300,10704.00,0.0339,0.2000,0.1661,-1088.16,-0.0923,0,'2026-05-23 11:24:16','2026-05-23 11:24:16',NULL),(3,1,3,5200.0000,5200.0000,6.7890,35302.80,7.1500,37180.00,0.1178,0.1500,0.0322,1877.20,0.0532,0,'2026-05-23 11:24:16','2026-05-23 11:24:16',NULL),(4,1,4,6800.0000,6800.0000,1.6789,11416.52,1.7800,12104.00,0.0383,0.2000,0.1617,687.48,0.0602,0,'2026-05-23 11:24:16','2026-05-23 11:24:16',NULL),(5,1,5,4500.0000,4500.0000,5.8901,26505.45,6.2300,28035.00,0.0888,0.1500,0.0612,1529.55,0.0577,0,'2026-05-23 11:24:16','2026-05-23 11:24:16',NULL),(6,1,6,17120.0000,17120.0000,1.0000,17120.00,1.0000,17120.00,0.0542,0.1000,0.0458,0.00,0.0000,0,'2026-05-23 11:24:16','2026-05-23 11:24:16',NULL);
-/*!40000 ALTER TABLE `holdings` ENABLE KEYS */;
-UNLOCK TABLES;
+-- 持仓数据（2026-05-25更新，使用真实成本数据）
+-- INSERT INTO `holdings` VALUES (id, portfolio_id, etf_id, quantity, available_quantity, avg_cost, total_cost, market_price, market_value, current_weight, target_weight, weight_deviation, unrealized_pnl, pnl_percentage, is_grid_target, created_at, updated_at, last_price_update)
+INSERT INTO `holdings` VALUES (1,1,1,13800.0000,13800.0000,4.6128,63656.64,5.1400,70932.00,0.1935,0.2000,0.0065,7275.36,0.1143,0,'2026-05-23 11:24:16','2026-05-25 22:55:22',NULL);
+INSERT INTO `holdings` VALUES (2,1,2,19200.0000,19200.0000,3.2188,61800.96,4.0340,77452.80,0.2113,0.2000,0.0113,15651.84,0.2533,0,'2026-05-23 11:24:16','2026-05-25 22:55:22',NULL);
+INSERT INTO `holdings` VALUES (3,1,3,6100.0000,6100.0000,7.4703,45568.83,8.7860,53594.60,0.1462,0.1500,0.0038,8025.77,0.1761,0,'2026-05-23 11:24:16','2026-05-25 22:55:22',NULL);
+INSERT INTO `holdings` VALUES (4,1,4,35100.0000,35100.0000,1.8741,65780.91,2.2310,78308.10,0.2136,0.2000,0.0136,12527.19,0.1904,0,'2026-05-23 11:24:16','2026-05-25 22:55:22',NULL);
+INSERT INTO `holdings` VALUES (5,1,5,21300.0000,21300.0000,2.4540,52270.20,2.5460,54229.80,0.1479,0.1500,0.0021,1959.60,0.0375,0,'2026-05-23 11:24:16','2026-05-25 22:55:22',NULL);
+INSERT INTO `holdings` VALUES (6,1,6,200.0000,200.0000,132.7591,26551.82,135.5290,27105.80,0.0739,0.1000,0.0261,553.98,0.0209,0,'2026-05-23 11:24:16','2026-05-25 22:55:22',NULL);
 
 --
 -- Table structure for table `operation_logs`
@@ -620,10 +623,9 @@ CREATE TABLE `portfolios` (
 -- Dumping data for table `portfolios`
 --
 
-LOCK TABLES `portfolios` WRITE;
-/*!40000 ALTER TABLE `portfolios` DISABLE KEYS */;
-INSERT INTO `portfolios` VALUES (1,'进取型传子组合','为知天命之年的自己构建的长期增长投资组合，计划持有8年以上，最终平稳交予下一代',300000.00,30000.00,7500.00,164062.10,298560.00,17120.00,8,'2024-01-01',NULL,'ACTIVE','MEDIUM','2026-05-23 11:24:16','2026-05-24 02:36:40','system','2026-05-24 02:36:40');
-/*!40000 ALTER TABLE `portfolios` ENABLE KEYS */;
+-- 投资组合数据（2026-05-25更新）
+-- INSERT INTO `portfolios` VALUES (id, name, description, initial_capital, annual_investment, quarterly_investment, current_total_assets, equity_assets_value, cash_balance, investment_horizon_years, start_date, expected_end_date, status, risk_level, created_at, updated_at, created_by, last_calculated)
+INSERT INTO `portfolios` VALUES (1,'进取型传子组合','为知天命之年的自己构建的长期增长投资组合，计划持有8年以上，最终平稳交予下一代',300000.00,30000.00,7500.00,366616.92,361623.10,4993.82,8,'2024-01-01',NULL,'ACTIVE','MEDIUM','2026-05-23 11:24:16','2026-05-25 22:55:22','system','2026-05-25 22:55:22');
 UNLOCK TABLES;
 
 --

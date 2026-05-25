@@ -234,12 +234,16 @@ class PortfolioService:
                 if cursor.rowcount > 0:
                     updated_etfs += 1
 
-            # ========== 2. 更新持仓市值 ==========
+            # ========== 2. 更新持仓市值和盈亏 ==========
             cursor.execute("""
                 UPDATE holdings h
                 JOIN etfs e ON h.etf_id = e.id
                 SET h.market_value = h.quantity * e.current_price,
                     h.market_price = e.current_price,
+                    h.unrealized_pnl = (h.quantity * e.current_price) - h.total_cost,
+                    h.pnl_percentage = CASE WHEN h.total_cost > 0 THEN 
+                        ((h.quantity * e.current_price) - h.total_cost) / h.total_cost 
+                        ELSE 0 END,
                     h.updated_at = NOW()
                 WHERE h.portfolio_id = (SELECT id FROM portfolios WHERE status = 'ACTIVE' LIMIT 1)
             """)
@@ -368,7 +372,7 @@ class PortfolioService:
             
             cursor = connection.cursor(dictionary=True)
             cursor.execute("""
-                SELECT h.*, e.etf_code, e.etf_name
+                SELECT h.*, e.etf_code, e.etf_name, e.current_price
                 FROM holdings h
                 JOIN etfs e ON h.etf_id = e.id
                 WHERE h.portfolio_id = %s
@@ -382,11 +386,13 @@ class PortfolioService:
                     'etf_code': h['etf_code'],
                     'etf_name': h['etf_name'],
                     'quantity': float(h['quantity']),
+                    'avg_cost': float(h['avg_cost']),
+                    'current_price': float(h['current_price']) if h['current_price'] else 0,
+                    'market_value': float(h['market_value']),
                     'current_weight': float(h['current_weight']),
                     'target_weight': float(h['target_weight']),
                     'weight_deviation': float(h['weight_deviation']),
-                    'pnl_percentage': float(h['pnl_percentage']),
-                    'market_value': float(h['market_value'])
+                    'pnl_percentage': float(h['pnl_percentage'])
                 })
             
             cursor.close()
@@ -434,6 +440,328 @@ class PortfolioService:
         except Exception as e:
             logger.error(f"计算风险指标失败: {str(e)}")
             return {}
+
+    def execute_buy(self, etf_code: str, amount: float, price: Optional[float] = None) -> Dict:
+        """
+        执行买入交易，自动计算新的平均成本
+        
+        参数:
+            etf_code: ETF代码 (如 '513100.XSHG')
+            amount: 买入金额（元）
+            price: 买入价格（如果不指定则使用当前市价）
+            
+        返回:
+            执行结果字典
+        """
+        from .database import get_db_connection
+        
+        try:
+            connection = get_db_connection()
+            if not connection:
+                return {'success': False, 'message': '数据库连接失败'}
+            
+            cursor = connection.cursor(dictionary=True)
+            
+            # 1. 获取ETF信息
+            cursor.execute("SELECT id FROM etfs WHERE etf_code = %s", (etf_code,))
+            etf_result = cursor.fetchone()
+            if not etf_result:
+                cursor.close()
+                connection.close()
+                return {'success': False, 'message': f'ETF不存在: {etf_code}'}
+            etf_id = etf_result['id']
+            
+            # 2. 获取当前持仓信息
+            cursor.execute("""
+                SELECT quantity, avg_cost, total_cost, market_value
+                FROM holdings
+                WHERE etf_id = %s AND portfolio_id = (SELECT id FROM portfolios WHERE status = 'ACTIVE' LIMIT 1)
+            """, (etf_id,))
+            holding = cursor.fetchone()
+            
+            # 3. 确定买入价格
+            if price is None:
+                cursor.execute("SELECT current_price FROM etfs WHERE etf_code = %s", (etf_code,))
+                price_result = cursor.fetchone()
+                if not price_result or not price_result['current_price']:
+                    cursor.close()
+                    connection.close()
+                    return {'success': False, 'message': f'无法获取价格: {etf_code}'}
+                price = float(price_result['current_price'])
+            
+            if price <= 0:
+                cursor.close()
+                connection.close()
+                return {'success': False, 'message': '价格必须大于0'}
+            
+            # 4. 计算买入数量（按金额买入，取整到最小交易单位）
+            buy_quantity = amount / price
+            cursor.execute("SELECT min_trade_unit FROM etfs WHERE id = %s", (etf_id,))
+            min_unit = cursor.fetchone()['min_trade_unit'] or 100
+            # 按最小交易单位取整
+            buy_quantity = int(buy_quantity / min_unit) * min_unit
+            
+            if buy_quantity <= 0:
+                cursor.close()
+                connection.close()
+                return {'success': False, 'message': f'金额{amount}不足以买入最小单位{min_unit}股'}
+            
+            actual_amount = buy_quantity * price
+            commission = actual_amount * 0.0003  # 假设佣金万三
+            
+            # 5. 检查现金是否足够
+            cursor.execute("""
+                SELECT id, cash_balance FROM portfolios WHERE status = 'ACTIVE' LIMIT 1
+            """)
+            portfolio = cursor.fetchone()
+            if not portfolio:
+                cursor.close()
+                connection.close()
+                return {'success': False, 'message': '未找到活跃组合'}
+            
+            total_cost_amount = actual_amount + commission
+            if float(portfolio['cash_balance']) < total_cost_amount:
+                cursor.close()
+                connection.close()
+                return {'success': False, 'message': f'现金不足，需要{total_cost_amount:.2f}元，现有{portfolio["cash_balance"]:.2f}元'}
+            
+            # 6. 计算新的平均成本
+            if holding:
+                old_quantity = float(holding['quantity'])
+                old_avg_cost = float(holding['avg_cost'])
+                old_total_cost = float(holding['total_cost'])
+                new_quantity = old_quantity + buy_quantity
+                new_total_cost = old_total_cost + actual_amount + commission
+                new_avg_cost = new_total_cost / new_quantity
+            else:
+                # 新建持仓
+                old_quantity = 0
+                old_avg_cost = 0
+                old_total_cost = 0
+                new_quantity = buy_quantity
+                new_total_cost = actual_amount + commission
+                new_avg_cost = price  # 新仓成本即买入价
+            
+            # 7. 获取组合ID
+            portfolio_id = portfolio['id']
+            
+            # 8. 计算新的市值和盈亏
+            new_market_value = new_quantity * price
+            new_unrealized_pnl = new_market_value - new_total_cost
+            new_pnl_percentage = new_unrealized_pnl / new_total_cost if new_total_cost > 0 else 0
+            
+            # 9. 更新持仓表
+            if holding:
+                cursor.execute("""
+                    UPDATE holdings SET
+                        quantity = %s,
+                        available_quantity = %s,
+                        avg_cost = %s,
+                        total_cost = %s,
+                        market_value = %s,
+                        market_price = %s,
+                        unrealized_pnl = %s,
+                        pnl_percentage = %s,
+                        updated_at = NOW()
+                    WHERE etf_id = %s AND portfolio_id = %s
+                """, (new_quantity, new_quantity, new_avg_cost, new_total_cost, 
+                     new_market_value, price, new_unrealized_pnl, new_pnl_percentage,
+                     etf_id, portfolio_id))
+            else:
+                cursor.execute("""
+                    INSERT INTO holdings 
+                    (portfolio_id, etf_id, quantity, available_quantity, avg_cost, total_cost, 
+                     market_value, market_price, unrealized_pnl, pnl_percentage, target_weight)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                        (SELECT COALESCE(target_weight, 0) FROM strategic_configs WHERE etf_id = %s AND portfolio_id = %s LIMIT 1)
+                    )
+                """, (portfolio_id, etf_id, new_quantity, new_quantity, new_avg_cost, new_total_cost,
+                     new_market_value, price, new_unrealized_pnl, new_pnl_percentage, etf_id, portfolio_id))
+            
+            # 9. 更新现金余额
+            new_cash_balance = float(portfolio['cash_balance']) - total_cost_amount
+            cursor.execute("""
+                UPDATE portfolios SET cash_balance = %s WHERE id = %s
+            """, (new_cash_balance, portfolio_id))
+            
+            # 10. 记录交易（可选）
+            cursor.execute("""
+                INSERT INTO trades 
+                (portfolio_id, etf_id, trade_type, quantity, price, amount, commission, status, created_at)
+                VALUES (%s, %s, 'BUY', %s, %s, %s, %s, 'COMPLETED', NOW())
+            """, (portfolio_id, etf_id, buy_quantity, price, actual_amount, commission))
+            
+            connection.commit()
+            
+            result = {
+                'success': True,
+                'message': f'买入成功',
+                'data': {
+                    'etf_code': etf_code,
+                    'buy_quantity': buy_quantity,
+                    'buy_price': price,
+                    'buy_amount': actual_amount,
+                    'commission': commission,
+                    'total_cost': total_cost_amount,
+                    'old_quantity': old_quantity,
+                    'new_quantity': new_quantity,
+                    'old_avg_cost': old_avg_cost,
+                    'new_avg_cost': new_avg_cost,
+                    'cash_balance': new_cash_balance
+                }
+            }
+            
+            cursor.close()
+            connection.close()
+            
+            logger.info(f"买入成功: {etf_code} x {buy_quantity} @ {price}, 金额: {actual_amount}")
+            return result
+            
+        except Exception as e:
+            logger.error(f"买入执行失败: {str(e)}")
+            if 'connection' in locals():
+                connection.rollback()
+                cursor.close()
+                connection.close()
+            return {'success': False, 'message': f'买入失败: {str(e)}'}
+
+    def execute_sell(self, etf_code: str, quantity: int, price: Optional[float] = None) -> Dict:
+        """
+        执行卖出交易
+        
+        参数:
+            etf_code: ETF代码
+            quantity: 卖出数量
+            price: 卖出价格（如果不指定则使用当前市价）
+            
+        返回:
+            执行结果字典
+        """
+        from .database import get_db_connection
+        
+        try:
+            connection = get_db_connection()
+            if not connection:
+                return {'success': False, 'message': '数据库连接失败'}
+            
+            cursor = connection.cursor(dictionary=True)
+            
+            # 1. 获取ETF信息
+            cursor.execute("SELECT id FROM etfs WHERE etf_code = %s", (etf_code,))
+            etf_result = cursor.fetchone()
+            if not etf_result:
+                cursor.close()
+                connection.close()
+                return {'success': False, 'message': f'ETF不存在: {etf_code}'}
+            etf_id = etf_result['id']
+            
+            # 2. 获取当前持仓
+            cursor.execute("""
+                SELECT h.id, h.quantity, h.avg_cost, h.total_cost, h.available_quantity,
+                       p.id as portfolio_id, p.cash_balance
+                FROM holdings h
+                JOIN portfolios p ON h.portfolio_id = p.id
+                WHERE h.etf_id = %s AND p.status = 'ACTIVE'
+            """, (etf_id,))
+            holding = cursor.fetchone()
+            
+            if not holding:
+                cursor.close()
+                connection.close()
+                return {'success': False, 'message': f'无持仓: {etf_code}'}
+            
+            if int(holding['quantity']) < quantity:
+                cursor.close()
+                connection.close()
+                return {'success': False, 'message': f'持仓不足，当前持有{holding["quantity"]}股'}
+            
+            # 3. 确定卖出价格
+            if price is None:
+                cursor.execute("SELECT current_price FROM etfs WHERE etf_code = %s", (etf_code,))
+                price_result = cursor.fetchone()
+                if not price_result or not price_result['current_price']:
+                    cursor.close()
+                    connection.close()
+                    return {'success': False, 'message': f'无法获取价格: {etf_code}'}
+                price = float(price_result['current_price'])
+            
+            # 4. 计算收益
+            sell_amount = quantity * price
+            commission = sell_amount * 0.0003
+            net_amount = sell_amount - commission
+            
+            # 成本计算（按比例减少）
+            cost_ratio = quantity / float(holding['quantity'])
+            reduce_cost = float(holding['total_cost']) * cost_ratio
+            realized_pnl = net_amount - reduce_cost
+            
+            # 5. 更新持仓（卖出后）
+            new_quantity = int(holding['quantity']) - quantity
+            new_total_cost = float(holding['total_cost']) - reduce_cost
+            new_avg_cost = new_total_cost / new_quantity if new_quantity > 0 else 0
+            new_market_value = new_quantity * price
+            new_unrealized_pnl = new_market_value - new_total_cost if new_quantity > 0 else 0
+            new_pnl_percentage = new_unrealized_pnl / new_total_cost if new_total_cost > 0 else 0
+            
+            cursor.execute("""
+                UPDATE holdings SET
+                    quantity = %s,
+                    available_quantity = %s,
+                    total_cost = %s,
+                    avg_cost = %s,
+                    market_value = %s,
+                    market_price = %s,
+                    unrealized_pnl = %s,
+                    pnl_percentage = %s,
+                    updated_at = NOW()
+                WHERE id = %s
+            """, (new_quantity, new_quantity, new_total_cost, new_avg_cost,
+                  new_market_value, price, new_unrealized_pnl, new_pnl_percentage, holding['id']))
+            
+            # 6. 更新现金
+            new_cash = float(holding['cash_balance']) + net_amount
+            cursor.execute("""
+                UPDATE portfolios SET cash_balance = %s WHERE id = %s
+            """, (new_cash, holding['portfolio_id']))
+            
+            # 7. 记录交易
+            cursor.execute("""
+                INSERT INTO trades 
+                (portfolio_id, etf_id, trade_type, quantity, price, amount, commission, status, created_at)
+                VALUES (%s, %s, 'SELL', %s, %s, %s, %s, 'COMPLETED', NOW())
+            """, (holding['portfolio_id'], etf_id, quantity, price, sell_amount, commission))
+            
+            connection.commit()
+            
+            result = {
+                'success': True,
+                'message': f'卖出成功',
+                'data': {
+                    'etf_code': etf_code,
+                    'sell_quantity': quantity,
+                    'sell_price': price,
+                    'sell_amount': sell_amount,
+                    'commission': commission,
+                    'net_amount': net_amount,
+                    'realized_pnl': realized_pnl,
+                    'remaining_quantity': new_quantity,
+                    'cash_balance': new_cash
+                }
+            }
+            
+            cursor.close()
+            connection.close()
+            
+            logger.info(f"卖出成功: {etf_code} x {quantity} @ {price}, 收益: {realized_pnl:.2f}")
+            return result
+            
+        except Exception as e:
+            logger.error(f"卖出执行失败: {str(e)}")
+            if 'connection' in locals():
+                connection.rollback()
+                cursor.close()
+                connection.close()
+            return {'success': False, 'message': f'卖出失败: {str(e)}'}
 
     def get_rebalancing_suggestions(self, portfolio_id: int = 1, top_n: int = 3) -> List[Dict]:
         """获取再平衡建议（偏离度 TOP N）"""
