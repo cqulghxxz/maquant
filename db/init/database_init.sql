@@ -756,6 +756,7 @@ CREATE TABLE `strategic_configs` (
   `tolerance_max` decimal(5,4) NOT NULL COMMENT '容忍上限',
   `asset_role` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '资产角色',
   `risk_category` enum('LOW','MEDIUM','HIGH') COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '风险类别',
+  `volatility` decimal(5,4) DEFAULT '0.2000' COMMENT '历史波动率',
   `rebalancing_priority` int NOT NULL DEFAULT '1' COMMENT '再平衡优先级',
   `allow_auto_rebalancing` tinyint(1) DEFAULT '1' COMMENT '允许自动再平衡',
   `effective_date` date NOT NULL COMMENT '生效日期',
@@ -777,7 +778,13 @@ CREATE TABLE `strategic_configs` (
 
 LOCK TABLES `strategic_configs` WRITE;
 /*!40000 ALTER TABLE `strategic_configs` DISABLE KEYS */;
-INSERT INTO `strategic_configs` VALUES (1,1,1,0.2000,0.1500,0.2500,'压舱石','MEDIUM',1,1,'2024-01-01',NULL,'2026-05-23 11:24:16','2026-05-23 11:24:16'),(2,1,2,0.2000,0.1400,0.2600,'进攻点','HIGH',1,1,'2024-01-01',NULL,'2026-05-23 11:24:16','2026-05-23 11:24:16'),(3,1,3,0.1500,0.1000,0.2000,'成长补充','MEDIUM',1,1,'2024-01-01',NULL,'2026-05-23 11:24:16','2026-05-23 11:24:16'),(4,1,4,0.2000,0.1400,0.2600,'全球科技','HIGH',1,1,'2024-01-01',NULL,'2026-05-23 11:24:16','2026-05-23 11:24:16'),(5,1,5,0.1500,0.1000,0.2000,'全球分散','MEDIUM',1,1,'2024-01-01',NULL,'2026-05-23 11:24:16','2026-05-23 11:24:16'),(6,1,6,0.1000,0.0700,0.1300,'稳定器','LOW',1,1,'2024-01-01',NULL,'2026-05-23 11:24:16','2026-05-23 11:24:16');
+INSERT INTO `strategic_configs` VALUES 
+(1,1,1,0.2000,0.1500,0.2500,'压舱石','MEDIUM',0.2200,1,1,'2024-01-01',NULL,'2026-05-23 11:24:16','2026-05-23 11:24:16'),
+(2,1,2,0.2000,0.1400,0.2600,'进攻点','HIGH',0.3000,1,1,'2024-01-01',NULL,'2026-05-23 11:24:16','2026-05-23 11:24:16'),
+(3,1,3,0.1500,0.1000,0.2000,'成长补充','MEDIUM',0.2400,1,1,'2024-01-01',NULL,'2026-05-23 11:24:16','2026-05-23 11:24:16'),
+(4,1,4,0.2000,0.1400,0.2600,'全球科技','HIGH',0.2400,1,1,'2024-01-01',NULL,'2026-05-23 11:24:16','2026-05-23 11:24:16'),
+(5,1,5,0.1500,0.1000,0.2000,'全球分散','MEDIUM',0.1800,1,1,'2024-01-01',NULL,'2026-05-23 11:24:16','2026-05-23 11:24:16'),
+(6,1,6,0.1000,0.0700,0.1300,'稳定器','LOW',0.0300,1,1,'2024-01-01',NULL,'2026-05-23 11:24:16','2026-05-23 11:24:16');
 /*!40000 ALTER TABLE `strategic_configs` ENABLE KEYS */;
 UNLOCK TABLES;
 

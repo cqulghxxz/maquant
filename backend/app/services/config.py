@@ -115,10 +115,10 @@ class StrategicConfig:
 
             cursor = connection.cursor(dictionary=True)
 
-            # 获取战略配置（根据实际表名调整）
+            # 获取战略配置（包含波动率）
             cursor.execute("""
                 SELECT e.etf_code, e.etf_name, e.asset_class,
-                       sc.target_weight, sc.asset_role
+                       sc.target_weight, sc.asset_role, sc.volatility
                 FROM strategic_configs sc
                 JOIN etfs e ON sc.etf_id = e.id
                 WHERE sc.portfolio_id = %s
@@ -140,20 +140,12 @@ class StrategicConfig:
                 '全球宽基': ETFCategory.US_BROAD,
                 '固定收益': ETFCategory.BOND_CASH,
             }
-            # 默认波动率映射
-            default_vol = {
-                '510330.XSHG': Decimal('0.22'),
-                '159915.XSHE': Decimal('0.30'),
-                '510500.XSHG': Decimal('0.24'),
-                '513100.XSHG': Decimal('0.24'),
-                '513500.XSHG': Decimal('0.18'),
-                '511260.XSHG': Decimal('0.03'),
-            }
             for row in rows:
                 # 解析资产类别（中文映射）
                 category = category_map.get(row['asset_class'], ETFCategory.BOND_CASH)
 
-                volatility = default_vol.get(row['etf_code'], Decimal('0.2'))
+                # 从数据库读取波动率
+                volatility = Decimal(str(row['volatility'])) if row['volatility'] else Decimal('0.2')
 
                 self._assets.append(StrategicAsset(
                     etf_code=row['etf_code'],
