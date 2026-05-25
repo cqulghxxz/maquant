@@ -718,6 +718,7 @@ def test_P_profit():
                 deviation = h['weight_deviation']
                 pnl_pct = h['pnl_percentage'] * 100
                 market_value = h['market_value']
+                unrealized_pnl = h.get('unrealized_pnl', 0)  # 直接使用数据库中的盈亏
                 
                 # 颜色
                 dev_color = Colors.RED if abs(deviation) > 0.1 else Colors.YELLOW if abs(deviation) > 0.05 else Colors.GREEN
@@ -726,7 +727,7 @@ def test_P_profit():
                 print(f"   {Colors.CYAN}{h['etf_code']:<15}{Colors.RESET}")
                 print(f"   {'':15}{shares:>8.2f}    {current_weight*100:>6.2f}%    {target_weight*100:>6.2f}%    {dev_color}{deviation*100:>6.2f}%    {pnl_color}{pnl_pct:>+6.2f}%{Colors.RESET}")
                 
-                total_pnl += market_value * (pnl_pct / 100)
+                total_pnl += unrealized_pnl  # 使用数据库中的盈亏
                 total_value += market_value
             
             print_line()

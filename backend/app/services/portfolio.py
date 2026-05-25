@@ -389,6 +389,7 @@ class PortfolioService:
                     'avg_cost': float(h['avg_cost']),
                     'current_price': float(h['current_price']) if h['current_price'] else 0,
                     'market_value': float(h['market_value']),
+                    'unrealized_pnl': float(h['unrealized_pnl']),
                     'current_weight': float(h['current_weight']),
                     'target_weight': float(h['target_weight']),
                     'weight_deviation': float(h['weight_deviation']),
