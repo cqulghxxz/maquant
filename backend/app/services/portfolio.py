@@ -206,7 +206,7 @@ class PortfolioService:
 
     def update_prices_and_portfolios(self) -> bool:
         """
-        统一更新入口：价格 + 组合市值
+        统一更新入口：价格 + 组合市值 + 持仓市值
         确保数据流完整，只计算一次
         """
         from .database import get_db_connection
@@ -234,7 +234,17 @@ class PortfolioService:
                 if cursor.rowcount > 0:
                     updated_etfs += 1
 
-            # ========== 2. 更新组合市值 ==========
+            # ========== 2. 更新持仓市值 ==========
+            cursor.execute("""
+                UPDATE holdings h
+                JOIN etfs e ON h.etf_id = e.id
+                SET h.market_value = h.quantity * e.current_price,
+                    h.market_price = e.current_price,
+                    h.updated_at = NOW()
+                WHERE h.portfolio_id = (SELECT id FROM portfolios WHERE status = 'ACTIVE' LIMIT 1)
+            """)
+
+            # ========== 3. 更新组合市值 ==========
             cursor.execute("SELECT id FROM portfolios WHERE status = 'ACTIVE'")
             portfolio_ids = [row[0] for row in cursor.fetchall()]
 
@@ -255,23 +265,31 @@ class PortfolioService:
     def _calculate_and_update_portfolio_value(self, cursor, portfolio_id: int):
         """
         计算并更新单个组合市值
-        复用同一数据库连接，避免重复连接
+        总资产 = 持仓市值 + 现金余额
         """
-        # 计算总市值 (关联holdings表和etfs表)
+        # 计算持仓总市值
         cursor.execute("""
-            SELECT COALESCE(SUM(h.quantity * e.current_price), 0)
+            SELECT COALESCE(SUM(h.market_value), 0)
             FROM holdings h
-            JOIN etfs e ON h.etf_id = e.id
             WHERE h.portfolio_id = %s
         """, (portfolio_id,))
-        total_value = cursor.fetchone()[0]
+        holdings_value = cursor.fetchone()[0]
 
-        # 更新组合市值
+        # 获取现金余额
+        cursor.execute("""
+            SELECT cash_balance FROM portfolios WHERE id = %s
+        """, (portfolio_id,))
+        cash_balance = cursor.fetchone()[0] or 0
+
+        # 总资产 = 持仓市值 + 现金
+        total_assets = holdings_value + cash_balance
+
+        # 更新组合总资产
         cursor.execute("""
             UPDATE portfolios 
             SET current_total_assets = %s, last_calculated = NOW()
             WHERE id = %s
-        """, (float(total_value), portfolio_id))
+        """, (total_assets, portfolio_id))
 
     # ========== 查询分析方法 ==========
 
