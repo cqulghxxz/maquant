@@ -244,7 +244,25 @@ class PortfolioService:
                 WHERE h.portfolio_id = (SELECT id FROM portfolios WHERE status = 'ACTIVE' LIMIT 1)
             """)
 
-            # ========== 3. 更新组合市值 ==========
+            # ========== 3. 更新持仓权重和偏离度 ==========
+            # 获取当前组合的持仓总市值
+            cursor.execute("""
+                SELECT COALESCE(SUM(quantity * market_price), 0) 
+                FROM holdings 
+                WHERE portfolio_id = (SELECT id FROM portfolios WHERE status = 'ACTIVE' LIMIT 1)
+            """)
+            total_holdings_value = cursor.fetchone()[0]
+
+            # 更新每只ETF的当前权重和偏离度
+            if total_holdings_value > 0:
+                cursor.execute("""
+                    UPDATE holdings h
+                    SET h.current_weight = h.market_value / %s,
+                        h.weight_deviation = ABS(h.current_weight - h.target_weight)
+                    WHERE h.portfolio_id = (SELECT id FROM portfolios WHERE status = 'ACTIVE' LIMIT 1)
+                """, (total_holdings_value,))
+
+            # ========== 4. 更新组合市值 ==========
             cursor.execute("SELECT id FROM portfolios WHERE status = 'ACTIVE'")
             portfolio_ids = [row[0] for row in cursor.fetchall()]
 
