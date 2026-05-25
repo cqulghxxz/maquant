@@ -139,6 +139,7 @@ class StrategicConfig:
             category_map = {
                 'A股大盘': ETFCategory.CHINA_A,
                 'A股成长': ETFCategory.CHINA_GROWTH,
+                'A股中盘': ETFCategory.CHINA_A,  # 中证500归入中国资产
                 '全球科技': ETFCategory.US_TECH,
                 '全球宽基': ETFCategory.US_BROAD,
                 '固定收益': ETFCategory.BOND_CASH,
