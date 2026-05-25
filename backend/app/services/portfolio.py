@@ -245,26 +245,30 @@ class PortfolioService:
             """)
 
             # ========== 3. 更新持仓权重和偏离度 ==========
-            # 获取当前组合的持仓总市值
-            cursor.execute("""
-                SELECT COALESCE(SUM(quantity * market_price), 0) 
-                FROM holdings 
-                WHERE portfolio_id = (SELECT id FROM portfolios WHERE status = 'ACTIVE' LIMIT 1)
-            """)
-            total_holdings_value = cursor.fetchone()[0]
-
-            # 更新每只ETF的当前权重和偏离度
-            if total_holdings_value > 0:
-                cursor.execute("""
-                    UPDATE holdings h
-                    SET h.current_weight = h.market_value / %s,
-                        h.weight_deviation = ABS(h.current_weight - h.target_weight)
-                    WHERE h.portfolio_id = (SELECT id FROM portfolios WHERE status = 'ACTIVE' LIMIT 1)
-                """, (total_holdings_value,))
-
-            # ========== 4. 更新组合市值 ==========
+            # 获取所有活跃组合ID
             cursor.execute("SELECT id FROM portfolios WHERE status = 'ACTIVE'")
             portfolio_ids = [row[0] for row in cursor.fetchall()]
+
+            for portfolio_id in portfolio_ids:
+                # 获取总资产（持仓市值 + 现金）
+                cursor.execute("""
+                    SELECT COALESCE(SUM(h.market_value), 0) + COALESCE(p.cash_balance, 0) 
+                    FROM holdings h
+                    JOIN portfolios p ON h.portfolio_id = p.id
+                    WHERE h.portfolio_id = %s AND p.status = 'ACTIVE'
+                """, (portfolio_id,))
+                total_assets = cursor.fetchone()[0]
+
+                # 更新每只ETF的当前权重和偏离度（以总资产为分母）
+                if total_assets > 0:
+                    cursor.execute("""
+                        UPDATE holdings h
+                        SET h.current_weight = h.market_value / %s,
+                            h.weight_deviation = ABS(h.current_weight - h.target_weight)
+                        WHERE h.portfolio_id = %s
+                    """, (total_assets, portfolio_id))
+
+            # ========== 4. 更新组合市值 ==========
 
             for portfolio_id in portfolio_ids:
                 self._calculate_and_update_portfolio_value(cursor, portfolio_id)
