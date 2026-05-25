@@ -249,11 +249,12 @@ def test_1_price_service():
     print_title("1. 价格服务", "💹")
     
     try:
-        from app.services.portfolio import fetch_realtime_price_akshare, price_service
+        from app.services.portfolio import fetch_realtime_price_akshare, get_portfolio_service
         from app.services.config import StrategicConfig
         
         config = StrategicConfig()
         etf_codes = [a.etf_code for a in config.get_strategic_assets()]
+        portfolio_service = get_portfolio_service()
         
         print(f"{Colors.MAGENTA}📌 测试ETF价格获取:{Colors.RESET}")
         print_line()
@@ -270,7 +271,7 @@ def test_1_price_service():
                 print(f"{code:<15} {Colors.YELLOW}获取失败{Colors.RESET}")
         
         print(f"\n{Colors.MAGENTA}🔄 测试缓存机制...{Colors.RESET}")
-        price2, _, _ = price_service.get_etf_price('510330.XSHG')
+        price2, _, _ = portfolio_service.price_service.get_etf_price('510330.XSHG')
         print(f"   {Colors.CYAN}缓存命中: ¥{price2:.3f}{Colors.RESET}")
         
         print_ok()
@@ -935,11 +936,12 @@ def test_A_performance():
     
     try:
         import time
-        from app.services.portfolio import price_service
+        from app.services.portfolio import get_portfolio_service
         from app.services.config import StrategicConfig
         
         config = StrategicConfig()
         etf_codes = [a.etf_code for a in config.get_strategic_assets()]
+        portfolio_service = get_portfolio_service()
         
         print(f"测试目标: {len(etf_codes)} 个ETF\n")
         print(f"📊 性能基准测试开始...")
@@ -950,7 +952,7 @@ def test_A_performance():
         
         for i in range(iterations):
             start_time = time.time()
-            prices = price_service.get_all_prices_batch(etf_codes)
+            prices = portfolio_service.price_service.get_all_prices_batch(etf_codes)
             elapsed = time.time() - start_time
             
             total_time += elapsed
