@@ -16,7 +16,7 @@
     tolerance = config.calculate_dynamic_tolerance()
 """
 
-from decimal import Decimal, ROUND_UP
+from decimal import Decimal, ROUND_UP, ROUND_DOWN
 from typing import List, Dict
 from enum import Enum
 import logging
@@ -182,9 +182,10 @@ class StrategicConfig:
                 deviation = (self.K_FACTOR * asset.target_weight * asset.volatility).quantize(
                     TOLERANCE_PRECISION, rounding=ROUND_UP
                 )
+            # tolerance_min 向下取整，tolerance_max 向上取整
             result[asset.etf_code] = {
                 'deviation': deviation,
-                'weight_min': (asset.target_weight - deviation).quantize(TOLERANCE_PRECISION, rounding=ROUND_UP),
+                'weight_min': (asset.target_weight - deviation).quantize(TOLERANCE_PRECISION, rounding=ROUND_DOWN),
                 'weight_max': (asset.target_weight + deviation).quantize(TOLERANCE_PRECISION, rounding=ROUND_UP),
             }
         return result
@@ -242,7 +243,9 @@ class StrategicConfig:
                     TOLERANCE_PRECISION, rounding=ROUND_UP
                 )
             
-            tolerance_min = (target_weight - deviation).quantize(TOLERANCE_PRECISION, rounding=ROUND_UP)
+            # tolerance_min 向下取整（偏离度对下限的影响取保守值）
+            # tolerance_max 向上取整（偏离度对上限的影响取保守值）
+            tolerance_min = (target_weight - deviation).quantize(TOLERANCE_PRECISION, rounding=ROUND_DOWN)
             tolerance_max = (target_weight + deviation).quantize(TOLERANCE_PRECISION, rounding=ROUND_UP)
             
             # 3. 更新波动率和容忍区间
