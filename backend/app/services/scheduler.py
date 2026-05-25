@@ -47,11 +47,11 @@ class PriceUpdateScheduler:
             return
 
         self._counter += 1
-        from .portfolio import update_realtime_prices
+        from .portfolio import get_portfolio_service
 
         try:
             logger.info(f"[Scheduler] 第{self._counter}次价格更新开始...")
-            success = update_realtime_prices()
+            success = get_portfolio_service().update_prices_and_portfolios()
             if success:
                 logger.info(f"[Scheduler] 价格更新成功")
             else:

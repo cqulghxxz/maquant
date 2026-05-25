@@ -672,9 +672,9 @@ def test_P_profit():
     print_title("持仓收益测试", "💰")
     
     try:
-        from app.services.portfolio import get_portfolio_analytics
+        from app.services.portfolio import get_portfolio_service
         
-        analytics = get_portfolio_analytics()
+        analytics = get_portfolio_service()
         
         # 1. 组合概览
         print(f"\n{Colors.MAGENTA}💼 投资组合概览:{Colors.RESET}")
@@ -886,8 +886,8 @@ def test_T_scheduler():
         
         # 测试2: 手动触发一次价格更新
         print(f"\n{Colors.CYAN}2️⃣ 手动触发价格更新:{Colors.RESET}")
-        from app.services.portfolio import update_realtime_prices
-        result = update_realtime_prices()
+        from app.services.portfolio import get_portfolio_service
+        result = get_portfolio_service().update_prices_and_portfolios()
         print(f"   结果: {'✅成功' if result else '❌失败'}")
         
         # 测试3: 验证数据库更新

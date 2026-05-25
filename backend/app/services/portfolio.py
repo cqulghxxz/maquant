@@ -445,22 +445,10 @@ def get_portfolio_service() -> PortfolioService:
     return _portfolio_service
 
 
-# ========== 兼容旧接口（保留向后兼容） ==========
-
 def fetch_realtime_price_akshare(etf_code: str) -> Tuple[float, float, float]:
-    """兼容旧接口：使用价格服务获取ETF实时价格"""
+    """获取ETF实时价格"""
     try:
         return _price_service.get_etf_price(etf_code)
     except Exception as e:
         logger.error(f"价格获取失败 {etf_code}: {e}")
         return 0.0, 0.0, 0.0
-
-
-def update_realtime_prices() -> bool:
-    """兼容旧接口：更新实时价格（同时更新组合市值）"""
-    return get_portfolio_service().update_prices_and_portfolios()
-
-
-def get_portfolio_analytics() -> PortfolioService:
-    """兼容旧接口：返回 PortfolioService（替代旧的 PortfolioAnalytics）"""
-    return get_portfolio_service()

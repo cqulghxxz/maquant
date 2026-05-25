@@ -12,9 +12,7 @@ from .portfolio import (
     PriceService,
     PortfolioService,
     fetch_realtime_price_akshare,
-    update_realtime_prices,
     get_portfolio_service,
-    get_portfolio_analytics,
 )
 
 from .rebalancing import (
@@ -55,9 +53,7 @@ __all__ = [
     'PriceService',
     'PortfolioService',
     'fetch_realtime_price_akshare',
-    'update_realtime_prices',
     'get_portfolio_service',
-    'get_portfolio_analytics',
     # Rebalancing
     'RebalancingCalculator',
     'RebalanceType',
