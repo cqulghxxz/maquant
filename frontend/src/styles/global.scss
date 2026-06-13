@@ -1,0 +1,234 @@
+/* ============================================
+   MAQuant 设计系统 - Design Tokens
+   ============================================ */
+
+:root {
+  /* ---------- 主色调 - 渐变紫蓝系 ---------- */
+  --color-primary: #6366f1;
+  --color-primary-light: #818cf8;
+  --color-primary-dark: #4f46e5;
+  --color-primary-soft: rgba(99, 102, 241, 0.08);
+  --color-primary-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #ec4899 100%);
+  --color-primary-gradient-soft: linear-gradient(135deg, rgba(99, 102, 241, 0.15) 0%, rgba(139, 92, 246, 0.1) 100%);
+
+  /* ---------- 语义色 - 绿/橙/红/蓝/紫 ---------- */
+  --color-success: #10b981;
+  --color-success-light: #34d399;
+  --color-success-soft: rgba(16, 185, 129, 0.1);
+  --color-success-gradient: linear-gradient(135deg, #10b981 0%, #06b6d4 100%);
+
+  --color-warning: #f59e0b;
+  --color-warning-light: #fbbf24;
+  --color-warning-soft: rgba(245, 158, 11, 0.1);
+  --color-warning-gradient: linear-gradient(135deg, #f59e0b 0%, #fb923c 100%);
+
+  --color-danger: #ef4444;
+  --color-danger-light: #f87171;
+  --color-danger-soft: rgba(239, 68, 68, 0.1);
+  --color-danger-gradient: linear-gradient(135deg, #ef4444 0%, #ec4899 100%);
+
+  --color-info: #06b6d4;
+  --color-info-light: #22d3ee;
+  --color-info-soft: rgba(6, 182, 212, 0.1);
+
+  --color-accent: #f472b6;
+  --color-accent-soft: rgba(244, 114, 182, 0.1);
+
+  /* ---------- 中性灰 - 多层灰度 ---------- */
+  --color-bg: #f5f7fb;
+  --color-bg-card: #ffffff;
+  --color-bg-elevated: #ffffff;
+  --color-text-primary: #1e293b;
+  --color-text-secondary: #475569;
+  --color-text-tertiary: #94a3b8;
+  --color-text-inverse: #ffffff;
+  --color-border: #e2e8f0;
+  --color-border-light: #f1f5f9;
+
+  /* ---------- 阴影系统 ---------- */
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06);
+  --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.08);
+  --shadow-xl: 0 20px 60px rgba(15, 23, 42, 0.12);
+  --shadow-glow-primary: 0 8px 24px rgba(99, 102, 241, 0.25);
+  --shadow-glow-success: 0 8px 24px rgba(16, 185, 129, 0.25);
+  --shadow-glow-warning: 0 8px 24px rgba(245, 158, 11, 0.25);
+  --shadow-glow-danger: 0 8px 24px rgba(239, 68, 68, 0.25);
+
+  /* ---------- 圆角系统 ---------- */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* ---------- 间距系统（4px base）---------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* ---------- 字体系统 ---------- */
+  --font-size-xs: 11px;
+  --font-size-sm: 12px;
+  --font-size-base: 14px;
+  --font-size-md: 15px;
+  --font-size-lg: 16px;
+  --font-size-xl: 18px;
+  --font-size-2xl: 22px;
+  --font-size-3xl: 28px;
+  --font-size-4xl: 36px;
+
+  /* ---------- 侧边栏深色系 ---------- */
+  --sidebar-bg: linear-gradient(180deg, #0f172a 0%, #1e1b4b 100%);
+  --sidebar-bg-hover: rgba(99, 102, 241, 0.15);
+  --sidebar-bg-active: rgba(99, 102, 241, 0.25);
+  --sidebar-text: rgba(255, 255, 255, 0.9);
+  --sidebar-text-muted: rgba(255, 255, 255, 0.55);
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+
+  /* ---------- 弥散风背景光晕 ---------- */
+  --ambient-purple: rgba(139, 92, 246, 0.12);
+  --ambient-blue: rgba(59, 130, 246, 0.08);
+  --ambient-pink: rgba(236, 72, 153, 0.08);
+  --ambient-green: rgba(16, 185, 129, 0.06);
+}
+
+/* ---------- 全局重置 ---------- */
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color: var(--color-text-primary);
+  background: var(--color-bg);
+}
+
+/* ---------- 滚动条美化 ---------- */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 4px;
+  transition: background 0.2s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.55);
+}
+
+/* ---------- 通用卡片 ---------- */
+.glass-card {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.glass-card:hover {
+  box-shadow: var(--shadow-lg);
+  transform: translateY(-2px);
+}
+
+/* ---------- 文字颜色辅助 ---------- */
+.text-primary { color: var(--color-primary); }
+.text-success { color: var(--color-success); }
+.text-warning { color: var(--color-warning); }
+.text-danger { color: var(--color-danger); }
+.text-muted { color: var(--color-text-tertiary); }
+
+/* ---------- 数字字体 ---------- */
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  letter-spacing: -0.01em;
+}
+
+/* ---------- 动画 ---------- */
+@keyframes floatIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pulseSoft {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.float-in {
+  animation: floatIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.slide-up {
+  animation: slideUp 0.6s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+/* ---------- Element Plus 覆盖 ---------- */
+.el-card {
+  border: 1px solid var(--color-border-light) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--shadow-sm) !important;
+  transition: box-shadow 0.3s ease, transform 0.3s ease !important;
+  overflow: hidden;
+}
+
+.el-card:hover {
+  box-shadow: var(--shadow-md) !important;
+}
+
+.el-card :deep(.el-card__header) {
+  border-bottom: 1px solid var(--color-border-light);
+  padding: var(--space-5) var(--space-6);
+  background: linear-gradient(to bottom, rgba(99, 102, 241, 0.03), transparent);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.el-card :deep(.el-card__body) {
+  padding: var(--space-6);
+}
+
+.el-button--primary {
+  background: var(--color-primary) !important;
+  border-color: var(--color-primary) !important;
+}
+
+.el-button--primary:hover {
+  background: var(--color-primary-light) !important;
+  border-color: var(--color-primary-light) !important;
+}
+
+/* 覆盖 Element Plus 菜单默认背景以匹配侧边栏 */
+.el-menu--collapse .el-sub-menu__title span,
+.el-menu--collapse .el-menu-item span {
+  display: none;
+}
