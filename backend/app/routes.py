@@ -68,7 +68,7 @@ def health_check():
 def get_prices():
     """获取所有ETF价格"""
     try:
-        from .services.portfolio import price_service
+        from .services.portfolio import _price_service
         from .services.config import StrategicConfig
 
         config = StrategicConfig()
@@ -76,7 +76,7 @@ def get_prices():
 
         prices = {}
         for code in etf_codes:
-            price, change, percent = price_service.get_etf_price(code)
+            price, change, percent = _price_service.get_etf_price(code)
             prices[code] = {
                 'price': price,
                 'change': change,
@@ -97,9 +97,9 @@ def get_prices():
 def get_single_price(etf_code):
     """获取单个ETF价格"""
     try:
-        from .services.portfolio import price_service
+        from .services.portfolio import _price_service
 
-        price, change, percent = price_service.get_etf_price(etf_code)
+        price, change, percent = _price_service.get_etf_price(etf_code)
 
         return jsonify({
             'success': True,
@@ -243,7 +243,7 @@ def get_grid_status():
 def configure_wechat():
     """配置微信推送"""
     try:
-        from .services.grid import wechat_pusher
+        from .services.wechat import wechat_pusher
 
         data = request.get_json() or {}
         webhook_url = data.get('webhook_url', '')
@@ -262,7 +262,7 @@ def configure_wechat():
 def push_wechat():
     """推送微信消息"""
     try:
-        from .services.grid import wechat_pusher, MessageType
+        from .services.wechat import wechat_pusher, MessageType
 
         data = request.get_json() or {}
         msg_type = data.get('type', 'OBSERVE')
@@ -289,14 +289,15 @@ def api_check_all():
     """运行所有检查 API"""
     try:
         from decimal import Decimal
-        import pymysql
+        import mysql.connector as mysql_conn
         from .services.database import DB_CONFIG
-        from .services.portfolio import fetch_realtime_price_akshare, price_service
+        from .services.portfolio import fetch_realtime_price_akshare, _price_service
         from .services.config import StrategicConfig, ETFCategory
         from .services.risk import DrawdownCalculator, SafetyValveEngine, SmartInvestmentCalculator, AlertLevel
         from .services.rebalancing import RebalancingCalculator
         from .services.signal import SignalDecisionEngine, TriggerSource, SignalConflictResolver
-        from .services.grid import GridStrategyEngine, GridConfig, GridState, WeChatPusher, MessageType
+        from .services.grid import GridStrategyEngine, GridConfig, GridState
+        from .services.wechat import WeChatPusher, MessageType
 
         results = {}
 
@@ -307,7 +308,7 @@ def api_check_all():
                 'data': {},
                 'message': ''
             }
-            conn = pymysql.connect(
+            conn = mysql_conn.connect(
                 host=DB_CONFIG['host'],
                 port=DB_CONFIG['port'],
                 user=DB_CONFIG['user'],
@@ -316,7 +317,7 @@ def api_check_all():
                 charset=DB_CONFIG['charset']
             )
             db_result['data']['connection'] = {'connected': True}
-            cursor = conn.cursor(pymysql.cursors.DictCursor)
+            cursor = conn.cursor(dictionary=True)
             cursor.execute("SELECT COUNT(*) as count FROM etfs")
             db_result['data']['etfs'] = {'count': cursor.fetchone()['count']}
             cursor.close()
@@ -442,7 +443,7 @@ def api_check_all():
             config = StrategicConfig()
             etf_codes = [a.etf_code for a in config.get_strategic_assets()]
             start_time = time.time()
-            _ = price_service.get_all_prices_batch(etf_codes)
+            _ = _price_service.get_all_prices_batch(etf_codes)
             elapsed = time.time() - start_time
             results['performance'] = {
                 'success': True,
