@@ -139,6 +139,9 @@ _cache_lock = threading.Lock()
 def _fetch_all_etf_data() -> Optional[pd.DataFrame]:
     """从AKShare获取所有ETF数据"""
     try:
+        if not AKSHARE_AVAILABLE:
+            return None
+        import akshare as ak  # noqa: F401
         return ak.fund_etf_category_sina(symbol='ETF基金')
     except Exception as e:
         logger.error(f"获取ETF数据失败: {e}")

@@ -840,13 +840,13 @@ def test_S_signal_conflict():
         
         result4 = SignalConflictResolver.handle_rebalance_conflicts(signals)
         print(f"   场景: L2(季度) + L3(阈值) + L4(安全阀)")
-        print(f"   优先级: L4 > L3 > L2")
+        print(f"   优先级: L2 > L3 > L4")
         print(f"   执行动作: {result4['action']}")
         print(f"   原因: {result4['reason']}")
         
         print(f"\n{Colors.MAGENTA}📜 信号等级法典摘要:{Colors.RESET}")
         print_line()
-        print(f"   L5 > L4 > L3 > L2 > L1")
+        print(f"   L1 > L2 > L3 > L4 > L5")
         print(f"   同等级时: 风控信号优先于追求收益的信号")
         print(f"   网格策略: 主系统信号(L1-L4)绝对优先")
         print_line()
